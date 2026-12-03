@@ -120,21 +120,49 @@
     details.forEach(d => { d.open = open; });
     $('toggle-details').textContent = open ? 'Alle Erläuterungen schliessen' : 'Alle Erläuterungen öffnen';
   });
-  let printOpen = [];
-  window.addEventListener('beforeprint', () => {
-    printOpen = [...document.querySelectorAll('details')].map(d => d.open);
-    document.querySelectorAll('details').forEach(d => { d.open = true; });
-    document.querySelectorAll('textarea').forEach(t => {
-      const text = document.createElement('div');
-      text.className = 'print-note'; text.textContent = t.value || '—';
-      t.after(text);
+  function preparePrint() {
+    const root = $('print-report');
+    root.replaceChildren();
+    const add = (parent, tag, text, className) => {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      if (className) element.className = className;
+      parent.append(element);
+      return element;
+    };
+    const result = core.totals(state);
+    add(root, 'h1', 'Mein Medium · Podcast-Beurteilung');
+    add(root, 'p', 'Mein Buch, mein Lied, mein Game und ich');
+    add(root, 'p', `Name: ${state.name || '—'} · Klasse: ${state.className || '—'} · Datum: ${state.date || '—'}`);
+    add(root, 'p', `Werk: ${state.work || '—'} · Medium: ${state.medium || '—'}`);
+    add(root, 'h2', `${result.assessed === result.count ? 'Gesamtergebnis' : 'Vorläufiger Zwischenstand'}: ${fmt(result.points)} / 55 Punkte`);
+    add(root, 'p', `${result.assessed} von 55 Teilkriterien bewertet · ${result.count - result.assessed} offen. Offen ist nicht 0 Punkte.`);
+    add(root, 'p', 'Je Teilkriterium: 0 = nicht erfüllt · ½ = teilweise erfüllt · 1 = erfüllt. Die Teilkriterien konkretisieren das Originalraster als Vorschlag.');
+    rubric.forEach((category, ci) => {
+      const section = add(root, 'section', '', 'report-category');
+      const scores = state.scores[ci];
+      const assessed = scores.filter(x => x !== null).length;
+      const sum = scores.reduce((a, x) => a + (x ?? 0), 0);
+      const points = assessed ? `${fmt(sum)} / 5${assessed < 5 ? ' (vorläufig)' : ''}` : 'offen';
+      add(section, 'h2', `${ci + 1}. ${category.title} · ${points}`);
+      const table = add(section, 'table', '');
+      const tbody = add(table, 'tbody', '');
+      category.items.forEach(([title, description], ii) => {
+        const row = add(tbody, 'tr', '');
+        const content = add(row, 'td', '');
+        add(content, 'strong', title);
+        add(content, 'p', description);
+        add(row, 'td', scores[ii] === null ? 'Offen' : `${fmt(scores[ii])} / 1`, 'report-points');
+      });
+      if (state.notes[ci]) add(section, 'p', `Beobachtung / Zeitstelle: ${state.notes[ci]}`, 'report-note');
     });
-  });
-  window.addEventListener('afterprint', () => {
-    document.querySelectorAll('details').forEach((d, i) => { d.open = printOpen[i] ?? true; });
-    document.querySelectorAll('.print-note').forEach(n => n.remove());
-  });
-  $('print').addEventListener('click', () => window.print());
+    add(root, 'h2', 'Rückmeldung');
+    add(root, 'p', state.feedback || 'Keine Rückmeldung ergänzt.', 'report-note');
+    add(root, 'p', 'Auftrag: https://mein-medium-projektjournal.patrick-fischer.workers.dev/#auftrag', 'report-source');
+  }
+  window.addEventListener('beforeprint', preparePrint);
+  window.addEventListener('afterprint', () => $('print-report').replaceChildren());
+  $('print').addEventListener('click', () => { preparePrint(); window.print(); });
   $('export').addEventListener('click', () => download(JSON.stringify(state, null, 2), 'json', 'application/json'));
   $('text-export').addEventListener('click', () => download(report(), 'txt', 'text/plain;charset=utf-8'));
   $('import').addEventListener('click', () => $('import-file').click());
