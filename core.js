@@ -1,0 +1,31 @@
+(function (root) {
+  'use strict';
+  const fields = ['name', 'className', 'work', 'medium', 'date', 'feedback'];
+  const allowed = [null, 0, 0.5, 1];
+  function empty(rubric) {
+    return { version: 1, name: '', className: '', work: '', medium: '', date: new Date().toLocaleDateString('sv-SE'), feedback: '', scores: rubric.map(c => c.items.map(() => null)), notes: rubric.map(() => '') };
+  }
+  function validate(input, rubric) {
+    if (!input || input.version !== 1 || !Array.isArray(input.scores) || input.scores.length !== rubric.length || !Array.isArray(input.notes) || input.notes.length !== rubric.length) throw new Error('Die Datei ist keine passende Bewertung (Version 1).');
+    const result = empty(rubric);
+    for (const f of fields) {
+      if (typeof input[f] !== 'string' || input[f].length > 20000) throw new Error('Ungültige oder zu lange Textfelder.');
+      result[f] = input[f];
+    }
+    if (!['', 'Buch', 'Lied', 'Game'].includes(input.medium) || (input.date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(input.date))) throw new Error('Medium oder Datum ist ungültig.');
+    result.scores = input.scores.map((row, i) => {
+      if (!Array.isArray(row) || row.length !== rubric[i].items.length || row.some(x => !allowed.includes(x))) throw new Error('Ungültige Punkte. Erlaubt sind offen, 0, ½ und 1.');
+      return [...row];
+    });
+    result.notes = input.notes.map(n => {
+      if (typeof n !== 'string' || n.length > 20000) throw new Error('Ungültige Notizen.');
+      return n;
+    });
+    return result;
+  }
+  function totals(state) {
+    const values = state.scores.flat();
+    return { points: values.reduce((sum, x) => sum + (x ?? 0), 0), assessed: values.filter(x => x !== null).length, count: values.length };
+  }
+  root.MediumCore = { empty, validate, totals };
+})(globalThis);

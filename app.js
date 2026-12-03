@@ -1,0 +1,160 @@
+(() => {
+  'use strict';
+  const rubric = globalThis.MEDIUM_RUBRIC;
+  const core = globalThis.MediumCore;
+  const key = 'mein-medium-bewertung-v1';
+  const $ = id => document.getElementById(id);
+  const fmt = n => Number(n).toLocaleString('de-CH');
+  let state = core.empty(rubric);
+  let storageMessage = '';
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) state = core.validate(JSON.parse(saved), rubric);
+  } catch (_) { storageMessage = 'Gespeicherte Daten konnten nicht geladen werden. Bitte eine gesicherte JSON-Datei laden.'; }
+
+  function save() {
+    try {
+      localStorage.setItem(key, JSON.stringify(state));
+      $('save-status').textContent = 'Auf diesem Gerät gespeichert.';
+    } catch (_) { $('save-status').textContent = 'Lokales Speichern nicht möglich. Bitte die Bewertung als JSON sichern.'; }
+  }
+  function render() {
+    const container = $('criteria');
+    container.replaceChildren();
+    rubric.forEach((category, ci) => {
+      const card = document.createElement('article');
+      card.className = 'criterion';
+      card.id = category.id;
+      // Only trusted, bundled rubric data is inserted as HTML; all imported/user text uses value/textContent.
+      card.innerHTML = `<header class="criterion-head"><div><span class="criterion-no">${String(ci + 1).padStart(2, '0')}</span><h3>${category.title}</h3></div><output id="subtotal-${ci}" aria-label="Punkte ${category.title}"></output></header><p class="focus">${category.focus}</p><details class="criteria-detail" open><summary>Teilkriterien und Punkte</summary><div class="items"></div></details><label class="note-label" for="note-${ci}">Beobachtung / Zeitstelle <span>optional</span></label><textarea id="note-${ci}" rows="2" maxlength="20000" placeholder="z. B. 0:42 – konkretes Beispiel …"></textarea>`;
+      category.items.forEach(([title, description], ii) => {
+        const row = document.createElement('fieldset');
+        row.className = 'item';
+        row.innerHTML = `<legend>${title}</legend><p id="desc-${ci}-${ii}">${description}</p><div class="rating" role="group" aria-label="${title}"></div><button type="button" class="clear-score" aria-label="${title}: Auswahl aufheben">Offen lassen</button><span class="print-score" id="print-${ci}-${ii}"></span>`;
+        [0, 0.5, 1].forEach(value => {
+          const label = document.createElement('label');
+          const wording = value === 0 ? 'Nicht erfüllt' : value === 0.5 ? 'Teilweise erfüllt' : 'Erfüllt';
+          label.innerHTML = `<input type="radio" name="score-${ci}-${ii}" value="${value}" aria-label="${title}: ${wording}, ${fmt(value)} ${value === 1 ? 'Punkt' : 'Punkte'}" aria-describedby="desc-${ci}-${ii}"><span>${value === 0.5 ? '½' : value}</span>`;
+          label.querySelector('input').checked = state.scores[ci][ii] === value;
+          label.querySelector('input').addEventListener('change', () => { state.scores[ci][ii] = value; update(); save(); });
+          row.querySelector('.rating').append(label);
+        });
+        row.querySelector('.clear-score').addEventListener('click', () => {
+          state.scores[ci][ii] = null;
+          row.querySelectorAll('input').forEach(input => { input.checked = false; });
+          update(); save();
+        });
+        card.querySelector('.items').append(row);
+      });
+      const note = card.querySelector('textarea');
+      note.value = state.notes[ci];
+      note.addEventListener('input', () => { state.notes[ci] = note.value; save(); });
+      container.append(card);
+    });
+    ['name', 'className', 'work', 'medium', 'date', 'feedback'].forEach(id => { $(id).value = state[id]; });
+    $('breakdown').replaceChildren();
+    rubric.forEach((category, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<a href="#${category.id}">${category.title}</a><span id="breakdown-${i}"></span>`;
+      $('breakdown').append(li);
+    });
+    $('toggle-details').textContent = 'Alle Erläuterungen schliessen';
+    update();
+  }
+  function update() {
+    const result = core.totals(state);
+    $('total').textContent = fmt(result.points);
+    $('progress').value = result.assessed;
+    $('progress-text').textContent = `${result.assessed} von ${result.count} Teilkriterien bewertet`;
+    $('summary-heading').textContent = result.assessed === result.count ? 'Gesamtergebnis' : 'Zwischenstand';
+    $('completion').textContent = result.assessed === result.count ? `${fmt(Math.round(result.points / 55 * 1000) / 10)} % der möglichen Punkte. Alle Kriterien sind bewertet.` : `${result.count - result.assessed} offen. * markiert vorläufige Bereichssummen.`;
+    rubric.forEach((category, ci) => {
+      const scores = state.scores[ci];
+      const count = scores.filter(x => x !== null).length;
+      const total = scores.reduce((a, x) => a + (x ?? 0), 0);
+      const text = count ? `${fmt(total)} / 5${count < 5 ? ' *' : ''}` : 'offen';
+      $(`subtotal-${ci}`).textContent = text;
+      $(`breakdown-${ci}`).textContent = text;
+      $(`subtotal-${ci}`).title = count < 5 ? `${5 - count} Teilkriterien offen; vorläufige Summe` : 'Vollständig bewertet';
+      category.items.forEach((_, ii) => { $(`print-${ci}-${ii}`).textContent = scores[ii] === null ? 'Offen' : `${fmt(scores[ii])} / 1 Punkt`; });
+    });
+  }
+  function download(content, extension, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const name = (state.name || 'ohne-name').replace(/[^\p{L}\p{N}_-]/gu, '-').slice(0, 100);
+    link.href = url;
+    link.download = `Mein-Medium_${name}_${state.date}.${extension}`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function confirmReplace(message) {
+    const dialog = $('confirm-dialog');
+    $('confirm-message').textContent = message;
+    dialog.returnValue = 'cancel';
+    return new Promise(resolve => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'continue'), { once: true });
+      dialog.showModal();
+    });
+  }
+  function report() {
+    const totals = core.totals(state);
+    const lines = ['MEIN MEDIUM · PODCAST-BEURTEILUNG', `Name: ${state.name}`, `Klasse: ${state.className} | Datum: ${state.date}`, `Werk: ${state.work} | Medium: ${state.medium}`, '', `${totals.assessed === totals.count ? 'Gesamtergebnis' : 'Vorläufiger Zwischenstand'}: ${fmt(totals.points)} / 55 Punkte`, `${totals.assessed} / 55 Teilkriterien bewertet; ${totals.count - totals.assessed} offen.`, '', 'Je Teilkriterium: 0 = nicht erfüllt; 0,5 = teilweise erfüllt; 1 = erfüllt. Offen ist nicht 0.'];
+    rubric.forEach((category, ci) => {
+      lines.push('', `${ci + 1}. ${category.title}`);
+      category.items.forEach(([title, description], ii) => lines.push(`  ${state.scores[ci][ii] === null ? 'offen' : fmt(state.scores[ci][ii]) + ' / 1'} · ${title}: ${description}`));
+      if (state.notes[ci]) lines.push(`Beobachtung: ${state.notes[ci]}`);
+    });
+    lines.push('', 'RÜCKMELDUNG', state.feedback || '(Keine Rückmeldung ergänzt.)', '', 'Teilkriterien: Konkretisierungsvorschlag zum Auftrag, keine zusätzlichen Originalvorgaben.', 'Auftrag: https://mein-medium-projektjournal.patrick-fischer.workers.dev/#auftrag');
+    return lines.join('\n');
+  }
+  ['name', 'className', 'work', 'medium', 'date', 'feedback'].forEach(id => {
+    $(id).addEventListener('input', () => { state[id] = $(id).value; save(); });
+  });
+  $('toggle-details').addEventListener('click', () => {
+    const details = [...document.querySelectorAll('.criteria-detail')];
+    const open = details.some(d => !d.open);
+    details.forEach(d => { d.open = open; });
+    $('toggle-details').textContent = open ? 'Alle Erläuterungen schliessen' : 'Alle Erläuterungen öffnen';
+  });
+  let printOpen = [];
+  window.addEventListener('beforeprint', () => {
+    printOpen = [...document.querySelectorAll('details')].map(d => d.open);
+    document.querySelectorAll('details').forEach(d => { d.open = true; });
+    document.querySelectorAll('textarea').forEach(t => {
+      const text = document.createElement('div');
+      text.className = 'print-note'; text.textContent = t.value || '—';
+      t.after(text);
+    });
+  });
+  window.addEventListener('afterprint', () => {
+    document.querySelectorAll('details').forEach((d, i) => { d.open = printOpen[i] ?? true; });
+    document.querySelectorAll('.print-note').forEach(n => n.remove());
+  });
+  $('print').addEventListener('click', () => window.print());
+  $('export').addEventListener('click', () => download(JSON.stringify(state, null, 2), 'json', 'application/json'));
+  $('text-export').addEventListener('click', () => download(report(), 'txt', 'text/plain;charset=utf-8'));
+  $('import').addEventListener('click', () => $('import-file').click());
+  $('import-file').addEventListener('change', async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 2_000_000) throw new Error('Die Datei ist zu gross (maximal 2 MB).');
+      const loaded = core.validate(JSON.parse(await file.text()), rubric);
+      if (!await confirmReplace('Die geladene Datei ersetzt die aktuelle Bewertung. Aktuelle Bewertung zuerst sichern, falls sie noch gebraucht wird. Jetzt laden?')) return;
+      state = loaded; render(); save();
+      $('save-status').textContent = 'Bewertung geladen und auf diesem Gerät gespeichert.';
+    } catch (error) { $('save-status').textContent = `Laden fehlgeschlagen: ${error.message}`; }
+    finally { event.target.value = ''; }
+  });
+  $('reset').addEventListener('click', async () => {
+    if (!await confirmReplace('Eine neue Bewertung ersetzt die aktuelle auf diesem Gerät. Bitte vorher als JSON sichern, falls sie noch gebraucht wird. Neue Bewertung beginnen?')) return;
+    state = core.empty(rubric); render(); save();
+    $('name').focus();
+  });
+  render();
+  $('save-status').textContent = storageMessage || 'Bereit. Änderungen werden automatisch lokal gespeichert.';
+})();
