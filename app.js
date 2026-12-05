@@ -16,6 +16,7 @@
   } catch (_) { storageMessage = 'Gespeicherte Daten konnten nicht geladen werden. Bitte eine gesicherte JSON-Datei laden.'; }
 
   function save() {
+    document.title = state.name.trim() ? core.fileBaseName(state) : screenTitle;
     try {
       localStorage.setItem(key, JSON.stringify(state));
       $('save-status').textContent = 'Auf diesem Gerät gespeichert.';
@@ -65,6 +66,7 @@
     update();
   }
   function update() {
+    document.title = state.name.trim() ? core.fileBaseName(state) : screenTitle;
     const result = core.totals(state);
     $('total').textContent = fmt(result.points);
     $('grade').textContent = gradeText(result);
@@ -168,7 +170,6 @@
   }
   window.addEventListener('beforeprint', preparePrint);
   window.addEventListener('afterprint', () => {
-    document.title = screenTitle;
     $('print-report').replaceChildren();
   });
   $('print').addEventListener('click', () => { preparePrint(); window.print(); });
