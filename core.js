@@ -30,5 +30,9 @@
   function grade(points) {
     return Math.round((1 + 5 * points / 55) * 10) / 10;
   }
-  root.MediumCore = { empty, validate, totals, grade };
+  function fileBaseName(state) {
+    const name = state.name.trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'ohne-name';
+    return `Mein-Medium_${name}${state.date ? '_' + state.date : ''}`;
+  }
+  root.MediumCore = { empty, validate, totals, grade, fileBaseName };
 })(globalThis);

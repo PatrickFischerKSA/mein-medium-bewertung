@@ -17,6 +17,8 @@ Die elf Originalbereiche erhalten weiterhin je **5 Punkte**, insgesamt **55 Punk
 
 **Die vollständige Punkteverteilung steht in [BEWERTUNG.md](BEWERTUNG.md).** Die Teilkriterien und Halbpunktregeln sind ein aus dem Originalauftrag abgeleiteter Vorschlag. Der Originalauftrag selbst enthält nur das Raster mit elf Bereichen und allgemeinen Beschreibungen. Sounds oder Musik sind optional.
 
+Die Dateinamen für JSON, Text und den PDF-Speichervorschlag enthalten den eingetragenen Schülernamen und das Bewertungsdatum: `Mein-Medium_Vorname-Nachname_JJJJ-MM-TT`. Ohne Namen steht `ohne-name` im Dateinamen.
+
 ## Speichern und Datenschutz
 
 Die aktuelle Bewertung wird automatisch im `localStorage` dieses Browsers gespeichert. Es werden keine Bewertungsdaten übertragen. Es gibt genau eine aktuelle Bewertung je Browser und Websiteadresse. Ein Wechsel der Adresse, ein anderer Browser, privates Browsen oder das Löschen der Browserdaten kann die lokale Speicherung unzugänglich machen. Bei direkt geöffneten lokalen Dateien hängt die Speicherfunktion vom Browser ab. Ein Speicherfehler wird angezeigt.

@@ -47,3 +47,9 @@ test('Notenskala 1–6 und Rundung auf eine Dezimalstelle', () => {
   assert.equal(core.grade(40), 4.6);
   assert.equal(core.grade(40.5), 4.7);
 });
+
+test('Alle Exporte verwenden Schülername und Datum im Dateinamen', () => {
+  assert.equal(core.fileBaseName({name:'Livia Arheit',date:'2026-12-03'}), 'Mein-Medium_Livia-Arheit_2026-12-03');
+  assert.equal(core.fileBaseName({name:'  Anna  Müller / Meier  ',date:'2026-12-05'}), 'Mein-Medium_Anna-Müller-Meier_2026-12-05');
+  assert.equal(core.fileBaseName({name:'   ',date:''}), 'Mein-Medium_ohne-name');
+});

@@ -3,6 +3,7 @@
   const rubric = globalThis.MEDIUM_RUBRIC;
   const core = globalThis.MediumCore;
   const key = 'mein-medium-bewertung-v1';
+  const screenTitle = document.title;
   const $ = id => document.getElementById(id);
   const fmt = n => Number(n).toLocaleString('de-CH');
   const gradeText = result => result.assessed ? core.grade(result.points).toLocaleString('de-CH', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—';
@@ -87,9 +88,8 @@
     const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    const name = (state.name || 'ohne-name').replace(/[^\p{L}\p{N}_-]/gu, '-').slice(0, 100);
     link.href = url;
-    link.download = `Mein-Medium_${name}_${state.date}.${extension}`;
+    link.download = `${core.fileBaseName(state)}.${extension}`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -125,6 +125,7 @@
     $('toggle-details').textContent = open ? 'Alle Erläuterungen schliessen' : 'Alle Erläuterungen öffnen';
   });
   function preparePrint() {
+    document.title = core.fileBaseName(state);
     const root = $('print-report');
     root.replaceChildren();
     const add = (parent, tag, text, className) => {
@@ -166,7 +167,10 @@
     add(root, 'p', 'Auftrag: https://mein-medium-projektjournal.patrick-fischer.workers.dev/#auftrag', 'report-source');
   }
   window.addEventListener('beforeprint', preparePrint);
-  window.addEventListener('afterprint', () => $('print-report').replaceChildren());
+  window.addEventListener('afterprint', () => {
+    document.title = screenTitle;
+    $('print-report').replaceChildren();
+  });
   $('print').addEventListener('click', () => { preparePrint(); window.print(); });
   $('export').addEventListener('click', () => download(JSON.stringify(state, null, 2), 'json', 'application/json'));
   $('text-export').addEventListener('click', () => download(report(), 'txt', 'text/plain;charset=utf-8'));
