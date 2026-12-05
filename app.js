@@ -3,6 +3,8 @@
   const rubric = globalThis.MEDIUM_RUBRIC;
   const core = globalThis.MediumCore;
   const key = 'mein-medium-bewertung-v1';
+  const cloud = globalThis.MEDIUM_CLOUD === true;
+  let activeRevision = 0, busy = false;
   const archiveKey = 'mein-medium-bewertungen-v1';
   const screenTitle = document.title;
   const $ = id => document.getElementById(id);
@@ -18,6 +20,7 @@
       const parsed = JSON.parse(saved);
       state = core.validate(parsed, rubric);
       activeId = typeof parsed.archiveId === 'string' ? parsed.archiveId : null;
+      activeRevision = Number.isSafeInteger(parsed.cloudRevision) ? parsed.cloudRevision : 0;
     }
   } catch (_) { storageMessage = 'Gespeicherte Daten konnten nicht geladen werden. Bitte eine gesicherte JSON-Datei laden.'; }
 
@@ -31,13 +34,50 @@
   function save() {
     document.title = state.name.trim() ? core.fileBaseName(state) : screenTitle;
     try {
-      localStorage.setItem(key, JSON.stringify({ ...state, archiveId: activeId }));
-      $('save-status').textContent = 'Auf diesem Gerät gespeichert.';
+      localStorage.setItem(key, JSON.stringify({ ...state, archiveId: activeId, cloudRevision: activeRevision }));
+      $('save-status').textContent = cloud ? 'Entwurf auf diesem Gerät gespeichert. Für andere Geräte: «In Cloud speichern».' : 'Auf diesem Gerät gespeichert.';
       return true;
     } catch (_) { $('save-status').textContent = 'Lokales Speichern nicht möglich. Bitte die Bewertung als JSON sichern.'; return false; }
   }
-  function storeInArchive() {
+  async function cloudRequest(path, options = {}) {
+    const response = await fetch(path, { ...options, credentials: 'same-origin', cache: 'no-store', redirect: 'error' });
+    if (response.status === 401 || response.status === 403) throw new Error('Anmeldung abgelaufen. Sichere deinen Entwurf als JSON und melde dich nach dem Neuladen erneut an.');
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || 'Cloud-Ablage nicht erreichbar.');
+    return body;
+  }
+  function setBusy(value) {
+    busy = value;
+    ['archive-save', 'reset', 'cloud-refresh', 'cloud-copy', 'import'].forEach(id => { $(id).disabled = value; });
+    $('archive-list').querySelectorAll('button').forEach(button => { button.disabled = value; });
+    document.querySelectorAll('.metadata input, .metadata select, #criteria input, #criteria textarea, #criteria button, #feedback').forEach(input => { input.disabled = value; });
+  }
+  async function refreshCloud() {
+    const entries = await cloudRequest('/api/bewertungen');
+    core.validateArchive(entries, rubric);
+    archive = entries;
+    archiveAvailable = true;
+    renderArchive();
+    $('cloud-status').textContent = 'Cloud-Ablage geladen. Zugriff nur mit deiner Schuladresse.';
+  }
+  async function storeInArchive() {
     if (!core.hasContent(state)) return true;
+    if (cloud) {
+      try {
+        const id = activeId || crypto.randomUUID();
+        const entry = await cloudRequest(`/api/bewertungen/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: core.validate(state, rubric), revision: activeRevision }) });
+        activeId = id; activeRevision = entry.revision;
+        archive = [entry, ...archive.filter(item => item.id !== id)];
+        renderArchive(); save();
+        $('save-status').textContent = 'In Cloudflare gespeichert – auf deinen anderen Geräten verfügbar.';
+        $('cloud-status').textContent = `Zuletzt in Cloud gespeichert: ${new Date(entry.updatedAt).toLocaleString('de-CH')}`;
+        return true;
+      } catch (error) {
+        $('save-status').textContent = `Nicht in Cloud gespeichert: ${error.message} Dein Entwurf bleibt geöffnet.`;
+        $('cloud-status').textContent = 'Cloud-Speicherung fehlgeschlagen. Entwurf nur auf diesem Gerät.';
+        return false;
+      }
+    }
     try {
       if (!archiveAvailable) throw new Error('Interne Ablage nicht verfügbar.');
       // Read the latest archive to retain entries saved in another tab.
@@ -57,20 +97,20 @@
       return false;
     }
   }
-  function replaceCurrent(next, id) {
+  function replaceCurrent(next, id, revision = 0) {
     try {
-      localStorage.setItem(key, JSON.stringify({ ...next, archiveId: id }));
+      localStorage.setItem(key, JSON.stringify({ ...next, archiveId: id, cloudRevision: revision }));
     } catch (_) {
       $('save-status').textContent = 'Speichern fehlgeschlagen. Die aktuelle Bewertung bleibt geöffnet. Bitte als JSON sichern.';
       return false;
     }
-    state = next; activeId = id; render();
+    state = next; activeId = id; activeRevision = revision; render();
     return true;
   }
   function renderArchive() {
     const list = $('archive-list');
     list.replaceChildren();
-    $('archive-count').textContent = `${archive.length} gespeichert`;
+    $('archive-count').textContent = `${archive.length} ${cloud ? 'in Cloud gespeichert' : 'lokal gespeichert'}`;
     if (!archive.length) {
       const p = document.createElement('p');
       p.textContent = archiveAvailable ? 'Noch keine Bewertungen abgelegt.' : 'Die interne Ablage konnte nicht geladen werden.';
@@ -83,14 +123,18 @@
       text.textContent = `${entry.state.name || 'Ohne Namen'} · ${entry.state.work || 'Ohne Werktitel'} · ${entry.state.date || 'Ohne Datum'} · ${fmt(result.points)} / 55 · ${gradeLabel(result)} ${gradeText(result)}`;
       const button = document.createElement('button');
       button.type = 'button'; button.textContent = 'Öffnen';
-      button.setAttribute('aria-label', `${entry.state.name || 'Bewertung ohne Namen'} aus interner Ablage öffnen`);
-      button.addEventListener('click', () => {
-        if (!storeInArchive()) return;
+      button.setAttribute('aria-label', `${entry.state.name || 'Bewertung ohne Namen'} aus ${cloud ? 'Cloud-Ablage' : 'interner Ablage'} öffnen`);
+      button.addEventListener('click', async () => {
+        if (busy) return;
+        setBusy(true);
+        try {
+        if (!await storeInArchive()) return;
         const loaded = archive.find(item => item.id === entry.id);
-        if (replaceCurrent(core.validate(loaded.state, rubric), entry.id)) {
-          $('save-status').textContent = 'Bewertung aus der internen Ablage geöffnet.';
+        if (replaceCurrent(core.validate(loaded.state, rubric), entry.id, loaded.revision || 0)) {
+          $('save-status').textContent = cloud ? 'Bewertung aus der Cloud-Ablage geöffnet. Änderungen mit «In Cloud speichern» sichern.' : 'Bewertung aus der internen Ablage geöffnet.';
           $('name').focus();
         }
+        } finally { setBusy(false); }
       });
       row.append(text, button); list.append(row);
     });
@@ -251,23 +295,50 @@
   $('import').addEventListener('click', () => $('import-file').click());
   $('import-file').addEventListener('change', async event => {
     const file = event.target.files[0];
-    if (!file) return;
+    if (!file || busy) return;
     try {
       if (file.size > 2_000_000) throw new Error('Die Datei ist zu gross (maximal 2 MB).');
       const loaded = core.validate(JSON.parse(await file.text()), rubric);
-      if (!await confirmReplace('Die geladene Datei ersetzt die aktuelle Bewertung. Die aktuelle Bewertung wird zuerst intern abgelegt. Jetzt laden?')) return;
-      if (!storeInArchive() || !replaceCurrent(loaded, null)) return;
-      $('save-status').textContent = 'Bewertung geladen. Die vorherige Bewertung liegt in der internen Ablage.';
+      if (!await confirmReplace(`Die geladene Datei ersetzt die aktuelle Bewertung. Die aktuelle Bewertung wird zuerst ${cloud ? 'in der Cloud gespeichert' : 'intern abgelegt'}. Jetzt laden?`)) return;
+      setBusy(true);
+      if (!await storeInArchive() || !replaceCurrent(loaded, null)) return;
+      $('save-status').textContent = cloud ? 'Datei als Entwurf geladen. Jetzt «In Cloud speichern» wählen.' : 'Bewertung geladen. Die vorherige Bewertung liegt in der internen Ablage.';
     } catch (error) { $('save-status').textContent = `Laden fehlgeschlagen: ${error.message}`; }
-    finally { event.target.value = ''; }
+    finally { event.target.value = ''; setBusy(false); }
   });
-  $('archive-save').addEventListener('click', storeInArchive);
-  $('reset').addEventListener('click', () => {
-    if (!storeInArchive() || !replaceCurrent(core.empty(rubric), null)) return;
-    $('save-status').textContent = 'Bereit für die nächste Bewertung. Die vorherige Bewertung findest du in der internen Ablage.';
+  async function archiveAction(action) {
+    if (busy) return;
+    setBusy(true);
+    try { await action(); } finally { setBusy(false); }
+  }
+  $('archive-save').addEventListener('click', () => archiveAction(storeInArchive));
+  $('reset').addEventListener('click', () => archiveAction(async () => {
+    if (!await storeInArchive() || !replaceCurrent(core.empty(rubric), null)) return;
+    $('save-status').textContent = 'Bereit für die nächste Bewertung. Die vorherige Bewertung findest du in der Ablage.';
     $('name').focus();
-  });
+  }));
+  $('cloud-refresh').addEventListener('click', () => archiveAction(async () => {
+    try { await refreshCloud(); } catch (error) { $('cloud-status').textContent = error.message; }
+  }));
+  $('cloud-copy').addEventListener('click', () => archiveAction(async () => {
+    const previousId = activeId, previousRevision = activeRevision;
+    activeId = null; activeRevision = 0;
+    if (!await storeInArchive()) { activeId = previousId; activeRevision = previousRevision; }
+  }));
+  if (cloud) {
+    archive = []; archiveAvailable = false;
+    $('archive-heading').textContent = 'Cloud-Ablage';
+    $('archive-save').textContent = 'In Cloud speichern';
+    $('archive-help').textContent = 'Bewertungen werden geschützt in deinem Cloudflare-Konto gespeichert. Mit deiner Schuladresse kannst du sie auf anderen Geräten öffnen. Klicke nach Änderungen auf «In Cloud speichern». «Speichern & nächste Bewertung» speichert zuerst in der Cloud und leert dann das Formular. Während der Eingabe bleibt ein lokaler Entwurf erhalten.';
+    $('cloud-controls').hidden = false;
+    $('cloud-link').hidden = true;
+    $('privacy-help').textContent = '«Bewertung speichern» lädt eine zusätzliche JSON-Sicherung herunter. Änderungen werden während der Eingabe nur als lokaler Entwurf gesichert. Mit «In Cloud speichern» oder «Speichern & nächste Bewertung» werden sie geschützt in deinem Cloudflare-Konto gespeichert und auf anderen Geräten verfügbar. Zugriff nur nach Anmeldung mit deiner Schuladresse.';
+    $('cloud-status').textContent = 'Cloud-Ablage wird geladen …';
+  }
   render();
   renderArchive();
-  $('save-status').textContent = storageMessage || 'Bereit. Änderungen werden automatisch lokal gespeichert.';
+  $('save-status').textContent = storageMessage || (cloud ? 'Entwürfe werden lokal gesichert. Für andere Geräte: «In Cloud speichern».' : 'Bereit. Änderungen werden automatisch lokal gespeichert.');
+  if (cloud) archiveAction(async () => {
+    try { await refreshCloud(); } catch (error) { $('cloud-status').textContent = `Cloud-Ablage nicht geladen: ${error.message}`; }
+  });
 })();

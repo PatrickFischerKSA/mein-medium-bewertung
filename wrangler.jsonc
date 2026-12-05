@@ -1,0 +1,25 @@
+{
+  "name": "mein-medium-bewertung",
+  "account_id": "22a2c05c1bf9bca855767eb6dad549c2",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": ".cloudflare-assets",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "patient-sea-6b1c.cloudflareaccess.com",
+    "ACCESS_AUD": "973b752da10f448ebc9ed284112bed5e91408691b2f0d53678dc9cbbed0ed7d8",
+    "ALLOWED_EMAIL": "patrick.fischer@ksa.sz.ch"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mein-medium-projektjournal-db",
+      "database_id": "10008db4-565b-495c-8898-939fa95e7c64"
+    }
+  ]
+}

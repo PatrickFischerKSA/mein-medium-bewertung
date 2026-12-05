@@ -21,11 +21,11 @@ Die Dateinamen für JSON, Text und den PDF-Speichervorschlag enthalten den einge
 
 ## Speichern und Datenschutz
 
-Die aktuelle Bewertung wird automatisch im `localStorage` dieses Browsers gespeichert. Es werden keine Bewertungsdaten übertragen. Neben dem aktuellen Formular gibt es eine **interne Ablage für mehrere Bewertungen** je Browser und Websiteadresse. **«Intern speichern»** legt den aktuellen Stand dort ab. **«Speichern & nächste Bewertung»** speichert zuerst intern und leert danach das Formular. Über **«Gespeicherte Bewertungen anzeigen» → «Öffnen»** kann eine Bewertung wieder bearbeitet werden; erneutes internes Speichern aktualisiert denselben Eintrag. Beim Wechsel zu einer anderen Bewertung oder einem JSON-Import wird die aktuelle Bewertung ebenfalls zuerst intern abgelegt. Leere Formulare werden nicht archiviert. Schlägt das interne Speichern fehl, bleibt das Formular erhalten. Ein Wechsel der Adresse, ein anderer Browser, privates Browsen oder das Löschen der Browserdaten kann die lokale Speicherung unzugänglich machen. Bei direkt geöffneten lokalen Dateien hängt die Speicherfunktion vom Browser ab. Ein Speicherfehler wird angezeigt.
+Die aktuelle Bewertung wird automatisch im `localStorage` dieses Browsers gespeichert. In der lokalen GitHub-Version werden keine Bewertungsdaten übertragen; die geschützte Cloud-Version ist unten beschrieben. Neben dem aktuellen Formular gibt es eine **interne Ablage für mehrere Bewertungen** je Browser und Websiteadresse. **«Intern speichern»** legt den aktuellen Stand dort ab. **«Speichern & nächste Bewertung»** speichert zuerst intern und leert danach das Formular. Über **«Gespeicherte Bewertungen anzeigen» → «Öffnen»** kann eine Bewertung wieder bearbeitet werden; erneutes internes Speichern aktualisiert denselben Eintrag. Beim Wechsel zu einer anderen Bewertung oder einem JSON-Import wird die aktuelle Bewertung ebenfalls zuerst intern abgelegt. Leere Formulare werden nicht archiviert. Schlägt das interne Speichern fehl, bleibt das Formular erhalten. Ein Wechsel der Adresse, ein anderer Browser, privates Browsen oder das Löschen der Browserdaten kann die lokale Speicherung unzugänglich machen. Bei direkt geöffneten lokalen Dateien hängt die Speicherfunktion vom Browser ab. Ein Speicherfehler wird angezeigt.
 
 **JSON-Dateien sind die dauerhafte Sicherung und ermöglichen den Wechsel zwischen Geräten.** Vor einem JSON-Import fragt das Tool nach. Die interne Ablage bleibt ausschliesslich in diesem Browser und ist keine geräteübergreifende Sicherung. Gesicherte Bewertungen mit Namen gehören nicht in ein öffentliches Repository.
 
-Die Website selbst benötigt keine externen Schriften, Bibliotheken, Cookies oder Trackingdienste. Externe Links werden erst beim Öffnen aufgerufen.
+Die lokale Website benötigt keine externen Schriften, Bibliotheken, Cookies oder Trackingdienste. Die Cloud-Version verwendet die Anmeldecookies von Cloudflare Access. Externe Links werden erst beim Öffnen aufgerufen.
 
 ## Auf GitHub veröffentlichen
 
@@ -53,3 +53,27 @@ Mit Node.js 22 oder neuer: `npm test` (keine Abhängigkeiten zu installieren). D
 ## Auftragsgrundlage
 
 [Projektauftrag](https://mein-medium-projektjournal.patrick-fischer.workers.dev/#auftrag), Screenshot mit elf Bereichen sowie die im lokalen Originalprojekt vorhandene Auftragsdatei. Die verlinkte Live-Seite zeigte bei der Erstellung eine Anmeldung; deshalb wurden die ausführlichen Inhalte aus der vorhandenen Originaldatei und dem Quelltext des Projektjournals übernommen. Vollständige Abgrenzung in `BEWERTUNG.md`.
+
+## Geschützte Cloud-Ablage
+
+Die geräteübergreifende Version läuft unter **https://mein-medium-bewertung.patrick-fischer.workers.dev/**. Cloudflare Access erlaubt ausschliesslich die konfigurierte Lehrpersonen-Adresse; der Worker prüft zusätzlich Signatur, Ablauf, Aussteller, Audience und E-Mail des Access-JWT. Die öffentliche GitHub-Pages-Version bleibt lokal und enthält einen Link zur Cloud-Version.
+
+- **«In Cloud speichern»** speichert die aktuelle Bewertung einschliesslich Punkten, Note (aus den Punkten berechnet), Beobachtungen und Kurzrückmeldung in Cloudflare D1.
+- **«Speichern & nächste Bewertung»** wartet auf die erfolgreiche Cloud-Speicherung, bevor es das Formular leert. Bei einem Fehler bleibt der Entwurf geöffnet.
+- Auf einem anderen Gerät dieselbe Cloud-Adresse öffnen, mit der Lehrpersonen-Adresse anmelden und unter **«Gespeicherte Bewertungen anzeigen» → «Öffnen»** auswählen.
+- Während der Eingabe wird ein lokaler Entwurf gesichert. Änderungen werden erst über die Speicherknöpfe in die Cloud übernommen. Bei abgelaufener Anmeldung zuerst den Entwurf als JSON sichern, dann neu anmelden.
+- **«Cloud-Liste neu laden»** aktualisiert die Ablage. Revisionsnummern verhindern, dass ein veralteter Entwurf eine neuere Cloud-Version überschreibt. Im Konfliktfall kann der Entwurf als JSON oder mit **«Entwurf als separate Bewertung speichern»** als eigene Bewertung gesichert werden.
+- Bisherige Bewertungen aus der lokalen GitHub-Version einmal als JSON herunterladen, in der Cloud-Version über **«Gesicherte Bewertung öffnen»** laden und **«In Cloud speichern»** wählen. Die lokalen Originale bleiben bestehen.
+
+Die Tabelle `mein_medium_assessments` liegt getrennt von den Journal-Tabellen in der vorhandenen Datenbank `mein-medium-projektjournal-db`, weil die zehn D1-Datenbankplätze des kostenlosen Kontos bereits belegt sind. Es wird kein kostenpflichtiger Tarif aktiviert. Es gibt keine öffentlichen Bewertungs-URLs und keine Löschfunktion.
+
+### Cloud-Version bereitstellen
+
+Mit der offiziellen Cloudflare-CLI (`wrangler`) und einer Anmeldung im richtigen Konto:
+
+1. `npm run prepare:cloudflare` erstellt ausschliesslich die freigegebenen Website-Dateien in `.cloudflare-assets`.
+2. `wrangler d1 execute mein-medium-projektjournal-db --remote --file cloudflare/schema.sql` erstellt nur die neue Tabelle, sofern sie noch nicht existiert.
+3. In `wrangler.jsonc` Datenbankbindung und Access-Werte prüfen. Die Access-Anwendung muss den Worker schützen und ausschliesslich die Lehrpersonen-Regel verwenden. Fehlende Access-Konfiguration sperrt den Worker vollständig.
+4. `wrangler deploy` veröffentlicht die Cloud-Version. Vorschau-URLs sind deaktiviert. Änderungen an den gemeinsamen Website-Dateien danach jeweils auch auf Cloudflare bereitstellen; der GitHub-Workflow veröffentlicht nur die lokale Version.
+
+`npm test` prüft zusätzlich echte SQL-Schreibkonflikte in einer SQLite-Testdatenbank, Importvalidierung, fremde Anfragequellen und die kryptografische Access-Tokenprüfung. Die Testdaten sind erfunden. Schülerdaten gehören weder ins Repository noch in die ZIP-Datei.
