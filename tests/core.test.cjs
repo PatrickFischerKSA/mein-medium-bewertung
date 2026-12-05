@@ -53,3 +53,31 @@ test('Alle Exporte verwenden Schülername und Datum im Dateinamen', () => {
   assert.equal(core.fileBaseName({name:'  Anna  Müller / Meier  ',date:'2026-12-05'}), 'Mein-Medium_Anna-Müller-Meier_2026-12-05');
   assert.equal(core.fileBaseName({name:'   ',date:''}), 'Mein-Medium_ohne-name');
 });
+
+test('Interne Ablage erhält unabhängige Bewertungen samt Note und Rückmeldung', () => {
+  const first = core.empty(rubric);
+  first.name = 'Testperson A'; first.feedback = 'Konkrete Rückmeldung';
+  first.scores = rubric.map(c => c.items.map(() => 1));
+  first.scores[0][0] = 0.5;
+  const second = core.empty(rubric); second.name = 'Testperson B';
+  const archive = core.validateArchive(JSON.parse(JSON.stringify([
+    { id: 'a', updatedAt: '2026-12-05', state: first },
+    { id: 'b', updatedAt: '2026-12-05', state: second }
+  ])), rubric);
+  assert.deepEqual(archive[0].state, first);
+  assert.deepEqual(archive[1].state, second);
+  archive[0].state.scores[0][0] = 0;
+  assert.equal(first.scores[0][0], 0.5);
+  assert.equal(archive[1].state.scores[0][0], null);
+  assert.equal(core.grade(core.totals(archive[0].state).points), 5.9);
+  assert.throws(() => core.validateArchive([archive[0], archive[0]], rubric));
+  assert.throws(() => core.validateArchive({}, rubric));
+});
+test('Leeres Formular wird nicht abgelegt, bewertete 0 und Notizen schon', () => {
+  const state = core.empty(rubric);
+  assert.equal(core.hasContent(state), false);
+  state.scores[0][0] = 0;
+  assert.equal(core.hasContent(state), true);
+  state.scores[0][0] = null; state.notes[0] = 'Beobachtung';
+  assert.equal(core.hasContent(state), true);
+});

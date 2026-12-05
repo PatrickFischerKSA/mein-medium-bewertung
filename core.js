@@ -34,5 +34,17 @@
     const name = state.name.trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'ohne-name';
     return `Mein-Medium_${name}${state.date ? '_' + state.date : ''}`;
   }
-  root.MediumCore = { empty, validate, totals, grade, fileBaseName };
+  function hasContent(state) {
+    return ['name', 'className', 'work', 'medium', 'feedback'].some(f => state[f].trim()) || state.notes.some(n => n.trim()) || totals(state).assessed > 0;
+  }
+  function validateArchive(input, rubric) {
+    if (!Array.isArray(input)) throw new Error('Die interne Ablage ist ungültig.');
+    const ids = new Set();
+    return input.map(entry => {
+      if (!entry || typeof entry.id !== 'string' || !entry.id || ids.has(entry.id) || typeof entry.updatedAt !== 'string') throw new Error('Die interne Ablage ist ungültig.');
+      ids.add(entry.id);
+      return { id: entry.id, updatedAt: entry.updatedAt, state: validate(entry.state, rubric) };
+    });
+  }
+  root.MediumCore = { empty, validate, totals, grade, fileBaseName, hasContent, validateArchive };
 })(globalThis);

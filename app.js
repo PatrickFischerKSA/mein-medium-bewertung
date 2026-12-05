@@ -3,6 +3,7 @@
   const rubric = globalThis.MEDIUM_RUBRIC;
   const core = globalThis.MediumCore;
   const key = 'mein-medium-bewertung-v1';
+  const archiveKey = 'mein-medium-bewertungen-v1';
   const screenTitle = document.title;
   const $ = id => document.getElementById(id);
   const fmt = n => Number(n).toLocaleString('de-CH');
@@ -10,17 +11,89 @@
   const gradeLabel = result => result.assessed && result.assessed < result.count ? 'Vorläufige Note' : 'Note';
   let state = core.empty(rubric);
   let storageMessage = '';
+  let archive = [], activeId = null, archiveAvailable = true;
   try {
     const saved = localStorage.getItem(key);
-    if (saved) state = core.validate(JSON.parse(saved), rubric);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      state = core.validate(parsed, rubric);
+      activeId = typeof parsed.archiveId === 'string' ? parsed.archiveId : null;
+    }
   } catch (_) { storageMessage = 'Gespeicherte Daten konnten nicht geladen werden. Bitte eine gesicherte JSON-Datei laden.'; }
+
+  try {
+    archive = core.validateArchive(JSON.parse(localStorage.getItem(archiveKey) || '[]'), rubric);
+  } catch (_) {
+    archiveAvailable = false;
+    storageMessage = 'Interne Ablage nicht verfügbar. Bitte aktuelle Bewertung als JSON sichern; das Formular bleibt erhalten.';
+  }
 
   function save() {
     document.title = state.name.trim() ? core.fileBaseName(state) : screenTitle;
     try {
-      localStorage.setItem(key, JSON.stringify(state));
+      localStorage.setItem(key, JSON.stringify({ ...state, archiveId: activeId }));
       $('save-status').textContent = 'Auf diesem Gerät gespeichert.';
-    } catch (_) { $('save-status').textContent = 'Lokales Speichern nicht möglich. Bitte die Bewertung als JSON sichern.'; }
+      return true;
+    } catch (_) { $('save-status').textContent = 'Lokales Speichern nicht möglich. Bitte die Bewertung als JSON sichern.'; return false; }
+  }
+  function storeInArchive() {
+    if (!core.hasContent(state)) return true;
+    try {
+      if (!archiveAvailable) throw new Error('Interne Ablage nicht verfügbar.');
+      // Read the latest archive to retain entries saved in another tab.
+      const latest = core.validateArchive(JSON.parse(localStorage.getItem(archiveKey) || '[]'), rubric);
+      const id = activeId || crypto.randomUUID();
+      const entry = { id, updatedAt: new Date().toISOString(), state: core.validate(state, rubric) };
+      const next = [entry, ...latest.filter(item => item.id !== id)];
+      localStorage.setItem(archiveKey, JSON.stringify(next));
+      archive = next;
+      activeId = id;
+      renderArchive();
+      save();
+      $('save-status').textContent = 'Bewertung in der internen Ablage gespeichert.';
+      return true;
+    } catch (_) {
+      $('save-status').textContent = 'Interne Speicherung fehlgeschlagen. Bitte als JSON sichern. Die aktuelle Bewertung bleibt geöffnet.';
+      return false;
+    }
+  }
+  function replaceCurrent(next, id) {
+    try {
+      localStorage.setItem(key, JSON.stringify({ ...next, archiveId: id }));
+    } catch (_) {
+      $('save-status').textContent = 'Speichern fehlgeschlagen. Die aktuelle Bewertung bleibt geöffnet. Bitte als JSON sichern.';
+      return false;
+    }
+    state = next; activeId = id; render();
+    return true;
+  }
+  function renderArchive() {
+    const list = $('archive-list');
+    list.replaceChildren();
+    $('archive-count').textContent = `${archive.length} gespeichert`;
+    if (!archive.length) {
+      const p = document.createElement('p');
+      p.textContent = archiveAvailable ? 'Noch keine Bewertungen abgelegt.' : 'Die interne Ablage konnte nicht geladen werden.';
+      list.append(p);
+    }
+    archive.forEach(entry => {
+      const row = document.createElement('li');
+      const text = document.createElement('span');
+      const result = core.totals(entry.state);
+      text.textContent = `${entry.state.name || 'Ohne Namen'} · ${entry.state.work || 'Ohne Werktitel'} · ${entry.state.date || 'Ohne Datum'} · ${fmt(result.points)} / 55 · ${gradeLabel(result)} ${gradeText(result)}`;
+      const button = document.createElement('button');
+      button.type = 'button'; button.textContent = 'Öffnen';
+      button.setAttribute('aria-label', `${entry.state.name || 'Bewertung ohne Namen'} aus interner Ablage öffnen`);
+      button.addEventListener('click', () => {
+        if (!storeInArchive()) return;
+        const loaded = archive.find(item => item.id === entry.id);
+        if (replaceCurrent(core.validate(loaded.state, rubric), entry.id)) {
+          $('save-status').textContent = 'Bewertung aus der internen Ablage geöffnet.';
+          $('name').focus();
+        }
+      });
+      row.append(text, button); list.append(row);
+    });
   }
   function render() {
     const container = $('criteria');
@@ -182,17 +255,19 @@
     try {
       if (file.size > 2_000_000) throw new Error('Die Datei ist zu gross (maximal 2 MB).');
       const loaded = core.validate(JSON.parse(await file.text()), rubric);
-      if (!await confirmReplace('Die geladene Datei ersetzt die aktuelle Bewertung. Aktuelle Bewertung zuerst sichern, falls sie noch gebraucht wird. Jetzt laden?')) return;
-      state = loaded; render(); save();
-      $('save-status').textContent = 'Bewertung geladen und auf diesem Gerät gespeichert.';
+      if (!await confirmReplace('Die geladene Datei ersetzt die aktuelle Bewertung. Die aktuelle Bewertung wird zuerst intern abgelegt. Jetzt laden?')) return;
+      if (!storeInArchive() || !replaceCurrent(loaded, null)) return;
+      $('save-status').textContent = 'Bewertung geladen. Die vorherige Bewertung liegt in der internen Ablage.';
     } catch (error) { $('save-status').textContent = `Laden fehlgeschlagen: ${error.message}`; }
     finally { event.target.value = ''; }
   });
-  $('reset').addEventListener('click', async () => {
-    if (!await confirmReplace('Eine neue Bewertung ersetzt die aktuelle auf diesem Gerät. Bitte vorher als JSON sichern, falls sie noch gebraucht wird. Neue Bewertung beginnen?')) return;
-    state = core.empty(rubric); render(); save();
+  $('archive-save').addEventListener('click', storeInArchive);
+  $('reset').addEventListener('click', () => {
+    if (!storeInArchive() || !replaceCurrent(core.empty(rubric), null)) return;
+    $('save-status').textContent = 'Bereit für die nächste Bewertung. Die vorherige Bewertung findest du in der internen Ablage.';
     $('name').focus();
   });
   render();
+  renderArchive();
   $('save-status').textContent = storageMessage || 'Bereit. Änderungen werden automatisch lokal gespeichert.';
 })();
