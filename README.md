@@ -8,7 +8,7 @@ Kleines statisches Klicktool für den Auftrag **«Mein Buch, mein Lied, mein Gam
 
 **Du kannst ohne Datei direkt starten.** Eine JSON-Datei brauchst du nur, wenn du eine zuvor gespeicherte Bewertung wieder öffnen möchtest.
 
-1. Name, Klasse, Werk, Medium und Datum eintragen.
+1. Name, Klasse, Werk, Medium und Datum eintragen. Als Medium stehen Buch, Lied, Game, Film und Andere zur Verfügung.
 2. Pro Teilkriterium **0, ½ oder 1 Punkt** anklicken. «Offen lassen» hebt die Auswahl auf.
 3. Beobachtungen mit Zeitstellen und eine allgemeine Rückmeldung ergänzen.
 4. Mit **«Bewertung speichern»** eine JSON-Datei herunterladen. Über **«Gesicherte Bewertung öffnen»** diese Datei später wieder öffnen und weiterbearbeiten. Alternativ die Rückmeldung als Text herunterladen oder über den Druckdialog als PDF speichern.

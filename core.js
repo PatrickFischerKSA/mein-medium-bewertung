@@ -12,7 +12,7 @@
       if (typeof input[f] !== 'string' || input[f].length > 20000) throw new Error('Ungültige oder zu lange Textfelder.');
       result[f] = input[f];
     }
-    if (!['', 'Buch', 'Lied', 'Game'].includes(input.medium) || (input.date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(input.date))) throw new Error('Medium oder Datum ist ungültig.');
+    if (!['', 'Buch', 'Lied', 'Game', 'Film', 'Andere'].includes(input.medium) || (input.date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(input.date))) throw new Error('Medium oder Datum ist ungültig.');
     result.scores = input.scores.map((row, i) => {
       if (!Array.isArray(row) || row.length !== rubric[i].items.length || row.some(x => !allowed.includes(x))) throw new Error('Ungültige Punkte. Erlaubt sind offen, 0, ½ und 1.');
       return [...row];

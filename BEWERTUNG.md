@@ -23,7 +23,7 @@ Der Auftrag und das persönliche Verhältnis zum Werk.
 
 | Teilkriterium | Wofür es maximal 1 Punkt gibt |
 | --- | --- |
-| Ein gewähltes Medium | Genau ein Buch, Lied oder Game steht durchgehend im Zentrum. |
+| Ein gewähltes Medium | Ein gewähltes Werk steht durchgehend im Zentrum. |
 | Inhaltsbeschreibung | Wenige charakteristische Merkmale machen das Werk verständlich; keine chronologische Nacherzählung. |
 | Persönliche Beziehung | Die Begegnung mit dem Werk und die eigene Beziehung dazu werden nachvollziehbar. |
 | Bedeutung und Motivation | Es wird erklärt, was das Werk persönlich bedeutet und warum die Auseinandersetzung gerade jetzt interessiert. |

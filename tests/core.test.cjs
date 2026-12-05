@@ -25,14 +25,17 @@ test('Vollständige Bewertung ergibt maximal 55', () => {
 test('Export und Import bewahren halbe Punkte, offene Werte und Notizen', () => {
   const state = core.empty(rubric);
   state.name = 'Testperson'; state.scores[1][2] = 0.5; state.notes[1] = 'Beleg bei 0:42';
-  assert.deepEqual(core.validate(JSON.parse(JSON.stringify(state)), rubric), state);
+  for (const medium of ['', 'Buch', 'Lied', 'Game', 'Film', 'Andere']) {
+    state.medium = medium;
+    assert.deepEqual(core.validate(JSON.parse(JSON.stringify(state)), rubric), state);
+  }
 });
 test('Ungültiger Import wird vor jeder Änderung abgewiesen', () => {
   for (const invalid of [2, -1, '1', true, 0.25, undefined]) {
     const state = core.empty(rubric); state.scores[0][0] = invalid;
     assert.throws(() => core.validate(state, rubric));
   }
-  for (const mutate of [s => s.scores.pop(), s => s.scores[0].pop(), s => s.version = 2, s => s.notes[0] = {}, s => s.medium = 'Film', s => s.date = 'kein Datum']) {
+  for (const mutate of [s => s.scores.pop(), s => s.scores[0].pop(), s => s.version = 2, s => s.notes[0] = {}, s => s.medium = 'Ungültiger Wert', s => s.date = 'kein Datum']) {
     const state = core.empty(rubric); mutate(state);
     assert.throws(() => core.validate(state, rubric));
   }
