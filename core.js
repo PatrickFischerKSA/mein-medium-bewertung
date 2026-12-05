@@ -27,5 +27,8 @@
     const values = state.scores.flat();
     return { points: values.reduce((sum, x) => sum + (x ?? 0), 0), assessed: values.filter(x => x !== null).length, count: values.length };
   }
-  root.MediumCore = { empty, validate, totals };
+  function grade(points) {
+    return Math.round((1 + 5 * points / 55) * 10) / 10;
+  }
+  root.MediumCore = { empty, validate, totals, grade };
 })(globalThis);

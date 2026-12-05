@@ -37,3 +37,13 @@ test('Ungültiger Import wird vor jeder Änderung abgewiesen', () => {
     assert.throws(() => core.validate(state, rubric));
   }
 });
+
+test('Notenskala 1–6 und Rundung auf eine Dezimalstelle', () => {
+  assert.equal(core.grade(0), 1);
+  assert.equal(core.grade(27.5), 3.5);
+  assert.equal(core.grade(33), 4);
+  assert.equal(core.grade(44), 5);
+  assert.equal(core.grade(55), 6);
+  assert.equal(core.grade(40), 4.6);
+  assert.equal(core.grade(40.5), 4.7);
+});

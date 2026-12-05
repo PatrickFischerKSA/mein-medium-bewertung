@@ -5,6 +5,8 @@
   const key = 'mein-medium-bewertung-v1';
   const $ = id => document.getElementById(id);
   const fmt = n => Number(n).toLocaleString('de-CH');
+  const gradeText = result => result.assessed ? core.grade(result.points).toLocaleString('de-CH', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—';
+  const gradeLabel = result => result.assessed && result.assessed < result.count ? 'Vorläufige Note' : 'Note';
   let state = core.empty(rubric);
   let storageMessage = '';
   try {
@@ -64,6 +66,8 @@
   function update() {
     const result = core.totals(state);
     $('total').textContent = fmt(result.points);
+    $('grade').textContent = gradeText(result);
+    $('grade-label').textContent = gradeLabel(result);
     $('progress').value = result.assessed;
     $('progress-text').textContent = `${result.assessed} von ${result.count} Teilkriterien bewertet`;
     $('summary-heading').textContent = result.assessed === result.count ? 'Gesamtergebnis' : 'Zwischenstand';
@@ -102,7 +106,7 @@
   }
   function report() {
     const totals = core.totals(state);
-    const lines = ['MEIN MEDIUM · PODCAST-BEURTEILUNG', `Name: ${state.name}`, `Klasse: ${state.className} | Datum: ${state.date}`, `Werk: ${state.work} | Medium: ${state.medium}`, '', `${totals.assessed === totals.count ? 'Gesamtergebnis' : 'Vorläufiger Zwischenstand'}: ${fmt(totals.points)} / 55 Punkte`, `${totals.assessed} / 55 Teilkriterien bewertet; ${totals.count - totals.assessed} offen.`, '', 'Je Teilkriterium: 0 = nicht erfüllt; 0,5 = teilweise erfüllt; 1 = erfüllt. Offen ist nicht 0.'];
+    const lines = ['MEIN MEDIUM · PODCAST-BEURTEILUNG', `Name: ${state.name}`, `Klasse: ${state.className} | Datum: ${state.date}`, `Werk: ${state.work} | Medium: ${state.medium}`, '', `${totals.assessed === totals.count ? 'Gesamtergebnis' : 'Vorläufiger Zwischenstand'}: ${fmt(totals.points)} / 55 Punkte`, `${gradeLabel(totals)}: ${gradeText(totals)} (1 + 5 × Punkte / 55; auf eine Dezimalstelle gerundet)`, `${totals.assessed} / 55 Teilkriterien bewertet; ${totals.count - totals.assessed} offen.`, '', 'Je Teilkriterium: 0 = nicht erfüllt; 0,5 = teilweise erfüllt; 1 = erfüllt. Offen ist nicht 0.'];
     rubric.forEach((category, ci) => {
       lines.push('', `${ci + 1}. ${category.title}`);
       category.items.forEach(([title, description], ii) => lines.push(`  ${state.scores[ci][ii] === null ? 'offen' : fmt(state.scores[ci][ii]) + ' / 1'} · ${title}: ${description}`));
@@ -136,6 +140,7 @@
     add(root, 'p', `Name: ${state.name || '—'} · Klasse: ${state.className || '—'} · Datum: ${state.date || '—'}`);
     add(root, 'p', `Werk: ${state.work || '—'} · Medium: ${state.medium || '—'}`);
     add(root, 'h2', `${result.assessed === result.count ? 'Gesamtergebnis' : 'Vorläufiger Zwischenstand'}: ${fmt(result.points)} / 55 Punkte`);
+    add(root, 'p', `${gradeLabel(result)}: ${gradeText(result)} · 1 + 5 × Punkte / 55, auf eine Dezimalstelle gerundet.`);
     add(root, 'p', `${result.assessed} von 55 Teilkriterien bewertet · ${result.count - result.assessed} offen. Offen ist nicht 0 Punkte.`);
     add(root, 'p', 'Je Teilkriterium: 0 = nicht erfüllt · ½ = teilweise erfüllt · 1 = erfüllt. Die Teilkriterien konkretisieren das Originalraster als Vorschlag.');
     rubric.forEach((category, ci) => {

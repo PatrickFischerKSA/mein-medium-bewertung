@@ -27,3 +27,5 @@ dialog{max-width:min(32rem,calc(100% - 2rem));padding:2rem;border:1px solid var(
  .print-report .report-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:2mm 0;font-size:10pt}
  .print-report .report-source{font-size:8pt;color:#555;margin-top:5mm}
 }
+
+.grade-box{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin:.6rem 0 1rem;padding:.7rem 0;border-top:1px solid #6a8170;border-bottom:1px solid #6a8170}.grade-box>span{font-size:.9rem}.grade-box output{font:2rem/1 var(--serif)}.grade-box small{flex-basis:100%;font-size:.75rem;color:#d0dcc7}@media(max-width:780px){.summary .grade-box{grid-column:1 / -1}}

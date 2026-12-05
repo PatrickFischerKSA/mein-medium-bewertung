@@ -13,7 +13,7 @@ Kleines statisches Klicktool für den Auftrag **«Mein Buch, mein Lied, mein Gam
 3. Beobachtungen mit Zeitstellen und eine allgemeine Rückmeldung ergänzen.
 4. Mit **«Bewertung speichern»** eine JSON-Datei herunterladen. Über **«Gesicherte Bewertung öffnen»** diese Datei später wieder öffnen und weiterbearbeiten. Alternativ die Rückmeldung als Text herunterladen oder über den Druckdialog als PDF speichern.
 
-Die elf Originalbereiche erhalten weiterhin je **5 Punkte**, insgesamt **55 Punkte**. Jeder Bereich ist in fünf einzeln beschriebene Teilkriterien aufgeteilt. Offene Bewertungen bleiben erkennbar; eine Zwischenstandssumme ist kein abgeschlossenes Ergebnis. Keine automatische Notenformel.
+Die elf Originalbereiche erhalten weiterhin je **5 Punkte**, insgesamt **55 Punkte**. Jeder Bereich ist in fünf einzeln beschriebene Teilkriterien aufgeteilt. Offene Bewertungen bleiben erkennbar; eine Zwischenstandssumme ist kein abgeschlossenes Ergebnis. Die Note auf der Skala 1–6 wird mit **1 + 5 × Punkte / 55** berechnet und auf eine Dezimalstelle gerundet. Solange Kriterien offen sind, ist sie als vorläufig gekennzeichnet. Ohne bewertete Kriterien erscheint noch keine Note.
 
 **Die vollständige Punkteverteilung steht in [BEWERTUNG.md](BEWERTUNG.md).** Die Teilkriterien und Halbpunktregeln sind ein aus dem Originalauftrag abgeleiteter Vorschlag. Der Originalauftrag selbst enthält nur das Raster mit elf Bereichen und allgemeinen Beschreibungen. Sounds oder Musik sind optional.
 

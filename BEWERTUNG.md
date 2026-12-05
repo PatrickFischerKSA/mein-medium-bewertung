@@ -13,7 +13,7 @@ Konkretisierungsvorschlag zum Podcastauftrag «Mein Buch, mein Lied, mein Game u
 
 Ausnahme mit festen Schwellen: Dauer 120–180 s = 1 Punkt, 105–119 s oder 181–195 s = ½ Punkt, sonst 0 Punkte. Die Schwellen sind ein Vorschlag dieses Tools. Bei Sekundenbruchteilen die Gesamtdauer auf volle Sekunden runden. Für die Abgabedatei gilt die im Teilkriterium genannte Halbpunktregel.
 
-Keine automatischen Zusatzabzüge, keine automatische Note. Das Projektjournal wird nicht zusätzlich bewertet. Eine Beobachtung ist kein automatischer Grund für Abzüge in mehreren Bereichen. Äusserer Aufbau bewertet das Vorhandensein der Teile; Gestaltung ihre Wirkung. Gehalt bewertet die Leitidee inhaltlich; innere Gliederung ihre Verbindung zwischen Abschnitten.
+Keine automatischen Zusatzabzüge. Die Note auf der Skala 1–6 wird mit **1 + 5 × Punkte / 55** berechnet und auf eine Dezimalstelle gerundet. Bei offenen Kriterien ist sie vorläufig; ohne bewertete Kriterien wird keine Note angezeigt. Das Projektjournal wird nicht zusätzlich bewertet. Eine Beobachtung ist kein automatischer Grund für Abzüge in mehreren Bereichen. Äusserer Aufbau bewertet das Vorhandensein der Teile; Gestaltung ihre Wirkung. Gehalt bewertet die Leitidee inhaltlich; innere Gliederung ihre Verbindung zwischen Abschnitten.
 
 Musik, Effekte, eine zweite Stimme und besonders private Offenbarungen sind keine Voraussetzung für volle Punkte. Eigenständigkeit beurteilt hörbare individuelle Entscheidungen; keine Spekulation über Hilfsmittel. Akzent und Dialekt werden nicht an sich abgewertet.
 
