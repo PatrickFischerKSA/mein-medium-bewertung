@@ -32,6 +32,7 @@
   }
 
   function save() {
+    renderCompleteness();
     document.title = state.name.trim() ? core.fileBaseName(state) : screenTitle;
     try {
       localStorage.setItem(key, JSON.stringify({ ...state, archiveId: activeId, cloudRevision: activeRevision }));
@@ -110,7 +111,16 @@
   function renderArchive() {
     const list = $('archive-list');
     list.replaceChildren();
-    $('archive-count').textContent = `${archive.length} ${cloud ? 'in Cloud gespeichert' : 'lokal gespeichert'}`;
+    const incomplete = archive.filter(entry => !core.completeness(entry.state, rubric).complete);
+    $('archive-count').textContent = `${archive.length} ${cloud ? 'in Cloud gespeichert' : 'lokal gespeichert'} · ${incomplete.length} unvollständig`;
+    $('archive-warning').hidden = !incomplete.length;
+    $('archive-warning-title').textContent = `${incomplete.length} ${incomplete.length === 1 ? 'Bewertung ist noch unvollständig' : 'Bewertungen sind noch unvollständig'}`;
+    $('archive-warning-list').replaceChildren();
+    incomplete.forEach(entry => {
+      const li = document.createElement('li');
+      li.textContent = `${entry.state.name || 'Ohne Namen'}: ${core.completeness(entry.state, rubric).messages.join(' · ')}`;
+      $('archive-warning-list').append(li);
+    });
     if (!archive.length) {
       const p = document.createElement('p');
       p.textContent = archiveAvailable ? 'Noch keine Bewertungen abgelegt.' : 'Die interne Ablage konnte nicht geladen werden.';
@@ -121,6 +131,13 @@
       const text = document.createElement('span');
       const result = core.totals(entry.state);
       text.textContent = `${entry.state.name || 'Ohne Namen'} · ${entry.state.work || 'Ohne Werktitel'} · ${entry.state.date || 'Ohne Datum'} · ${fmt(result.points)} / 55 · ${gradeLabel(result)} ${gradeText(result)}`;
+      const status = core.completeness(entry.state, rubric);
+      const info = document.createElement('div');
+      info.className = 'archive-entry';
+      const badge = document.createElement('span');
+      badge.className = `completion-badge ${status.complete ? 'is-complete' : 'is-warning'}`;
+      badge.textContent = status.complete ? 'Vollständig' : `Unvollständig · ${status.messages.join(' · ')}`;
+      info.append(text, badge);
       const button = document.createElement('button');
       button.type = 'button'; button.textContent = 'Öffnen';
       button.setAttribute('aria-label', `${entry.state.name || 'Bewertung ohne Namen'} aus ${cloud ? 'Cloud-Ablage' : 'interner Ablage'} öffnen`);
@@ -136,7 +153,7 @@
         }
         } finally { setBusy(false); }
       });
-      row.append(text, button); list.append(row);
+      row.append(info, button); list.append(row);
     });
   }
   function render() {
@@ -151,6 +168,8 @@
       category.items.forEach(([title, description], ii) => {
         const row = document.createElement('fieldset');
         row.className = 'item';
+        row.id = `item-${ci}-${ii}`;
+        row.tabIndex = -1;
         row.innerHTML = `<legend>${title}</legend><p id="desc-${ci}-${ii}">${description}</p><div class="rating" role="group" aria-label="${title}"></div><button type="button" class="clear-score" aria-label="${title}: Auswahl aufheben">Offen lassen</button><span class="print-score" id="print-${ci}-${ii}"></span>`;
         [0, 0.5, 1].forEach(value => {
           const label = document.createElement('label');
@@ -182,6 +201,38 @@
     $('toggle-details').textContent = 'Alle Erläuterungen schliessen';
     update();
   }
+  function renderCompleteness() {
+    const result = core.completeness(state, rubric);
+    const begun = core.hasContent(state);
+    $('current-completeness').hidden = !begun;
+    $('current-completeness').className = `completion-panel ${result.complete ? 'is-complete' : 'is-warning'}`;
+    $('current-completeness-title').textContent = result.complete ? 'Bewertung vollständig' : 'Bewertung noch unvollständig';
+    $('current-completeness-text').textContent = result.complete ? 'Alle Teilkriterien, Angaben und die Kurzrückmeldung sind vorhanden.' : result.messages.join(' · ');
+    $('completion-details').hidden = result.complete;
+    const list = $('completion-issues');
+    list.replaceChildren();
+    const addIssue = (label, target, category) => {
+      const li = document.createElement('li'), link = document.createElement('a');
+      link.href = `#${target}`;
+      link.textContent = label;
+      link.addEventListener('click', event => {
+        event.preventDefault();
+        if (category !== undefined) $(`item-${category.ci}-${category.ii}`).closest('details').open = true;
+        $(target).focus();
+        $(target).scrollIntoView({ block: 'center' });
+      });
+      li.append(link); list.append(li);
+    };
+    result.missingFields.forEach(field => addIssue(`${field.label} ergänzen`, field.id));
+    result.openCriteria.forEach(item => addIssue(`${item.category}: ${item.title}`, `item-${item.ci}-${item.ii}`, item));
+    rubric.forEach((category, ci) => {
+      const card = $(category.id);
+      if (!card) return;
+      category.items.forEach((_, ii) => {
+        $(`item-${ci}-${ii}`).classList.toggle('is-open', begun && state.scores[ci][ii] === null);
+      });
+    });
+  }
   function update() {
     document.title = state.name.trim() ? core.fileBaseName(state) : screenTitle;
     const result = core.totals(state);
@@ -191,6 +242,7 @@
     $('progress').value = result.assessed;
     $('progress-text').textContent = `${result.assessed} von ${result.count} Teilkriterien bewertet`;
     $('summary-heading').textContent = result.assessed === result.count ? 'Gesamtergebnis' : 'Zwischenstand';
+    renderCompleteness();
     $('completion').textContent = result.assessed === result.count ? `${fmt(Math.round(result.points / 55 * 1000) / 10)} % der möglichen Punkte. Alle Kriterien sind bewertet.` : `${result.count - result.assessed} offen. * markiert vorläufige Bereichssummen.`;
     rubric.forEach((category, ci) => {
       const scores = state.scores[ci];

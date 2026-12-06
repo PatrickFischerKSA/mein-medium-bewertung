@@ -84,3 +84,27 @@ test('Leeres Formular wird nicht abgelegt, bewertete 0 und Notizen schon', () =>
   state.scores[0][0] = null; state.notes[0] = 'Beobachtung';
   assert.equal(core.hasContent(state), true);
 });
+
+test('Vollständigkeit erkennt einzelne offene Kriterien; 0 Punkte sind bewertet', () => {
+  const state = core.empty(rubric);
+  Object.assign(state, { name: 'Testperson', className: 'KS1', work: 'Testwerk', medium: 'Film', feedback: 'Kurzrückmeldung' });
+  state.scores = rubric.map(c => c.items.map(() => 0));
+  assert.equal(core.completeness(state, rubric).complete, true);
+  state.scores[4][1] = null;
+  const result = core.completeness(state, rubric);
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.openCriteria, [{ ci: 4, ii: 1, title: rubric[4].items[1][0], category: rubric[4].title }]);
+  assert.deepEqual(result.messages, ['1 Teilkriterium offen']);
+  assert.deepEqual(result.missingFields, []);
+});
+test('Vollständigkeit nennt fehlende Angaben und Rückmeldung; Beobachtungen bleiben optional', () => {
+  const state = core.empty(rubric);
+  Object.assign(state, { name: 'Testperson', className: 'KS1', work: 'Testwerk', medium: 'Film', feedback: '   ' });
+  state.scores = rubric.map(c => c.items.map(() => 1));
+  assert.deepEqual(core.completeness(state, rubric).missingFields, [{ id: 'feedback', label: 'Kurzrückmeldung' }]);
+  state.feedback = 'Vorhanden'; state.medium = '';
+  assert.deepEqual(core.completeness(state, rubric).missingFields, [{ id: 'medium', label: 'Medium' }]);
+  state.medium = 'Andere';
+  assert.equal(core.completeness(state, rubric).complete, true);
+  assert.ok(state.notes.every(n => n === ''));
+});

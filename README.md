@@ -85,3 +85,11 @@ Oben in der Ablage **«Alle Bewertungen als einzelne PDFs (ZIP)»** wählen. Das
 Die ZIP-Datei enthält ein eigenständiges PDF pro Bewertung mit Name, Klasse, Datum, Werk, Medium, Punkten, Note, allen Teilkriterien, Beobachtungen und Kurzrückmeldung. Offene Kriterien und vorläufige Noten bleiben erkennbar. Dateinamen enthalten Schülername und Datum; bei gleichen Namen und Daten wird eine laufende Endung ergänzt, damit kein PDF überschrieben wird. Auch unvollständige gespeicherte Bewertungen werden exportiert und als Zwischenstand gekennzeichnet.
 
 Die PDFs werden direkt im Browser erstellt, ohne einzelne Druckdialoge. Die gebündelten Bibliotheken jsPDF (4.2.1), fflate (0.8.3) und die eingebetteten Bitstream-Vera-Schriften werden erst beim Export von derselben Website geladen. Es werden dabei keine Bewertungen an weitere Dienste gesendet. Bibliotheken und Lizenzen liegen in `vendor/`; ihre npm-Versionen sind für die Pflege in `package.json` und `package-lock.json` festgehalten. Der bisherige Einzel-PDF-Druck bleibt verfügbar.
+
+## Warnung bei unvollständigen Bewertungen
+
+Die Ablage nennt die Anzahl unvollständiger Einträge und zeigt bei jeder Bewertung ein Textkennzeichen **«Unvollständig»** oder **«Vollständig»**. Eine Übersicht oberhalb der gespeicherten Einträge nennt Namen und fehlende Bestandteile.
+
+Im geöffneten Formular zeigt ein farbiger Hinweis die fehlenden Angaben und die Anzahl offener Teilkriterien. Unter **«Offene Punkte anzeigen und direkt ergänzen»** führen Links zu den jeweiligen Eingabefeldern bzw. Teilkriterien; zugeklappte Kriterien werden dabei geöffnet. Offene Teilkriterien sind zusätzlich markiert. Der Hinweis aktualisiert sich während der Eingabe.
+
+Als vollständig gilt eine Bewertung, wenn alle **55 Teilkriterien** bewertet sind und **Name, Klasse, Datum, Werktitel, Medium und Kurzrückmeldung** vorhanden sind. **0 Punkte zählen als bewertet**, eine nicht gesetzte Auswahl bleibt offen. Beobachtungen sind optional. Entwürfe können weiterhin gespeichert und exportiert werden; die Warnung verhindert das nicht und ändert keine Punktzahl.

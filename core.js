@@ -46,5 +46,17 @@
       return { id: entry.id, updatedAt: entry.updatedAt, state: validate(entry.state, rubric) };
     });
   }
-  root.MediumCore = { empty, validate, totals, grade, fileBaseName, hasContent, validateArchive };
+  function completeness(state, rubric) {
+    const openCriteria = [];
+    state.scores.forEach((row, ci) => row.forEach((value, ii) => {
+      if (value === null) openCriteria.push({ ci, ii, title: rubric[ci].items[ii][0], category: rubric[ci].title });
+    }));
+    const labels = { name: 'Name', className: 'Klasse', date: 'Datum', work: 'Werktitel', medium: 'Medium', feedback: 'Kurzrückmeldung' };
+    const missingFields = Object.entries(labels).filter(([id]) => !state[id].trim()).map(([id, label]) => ({ id, label }));
+    const messages = [];
+    if (openCriteria.length) messages.push(`${openCriteria.length} ${openCriteria.length === 1 ? 'Teilkriterium offen' : 'Teilkriterien offen'}`);
+    if (missingFields.length) messages.push(`Fehlt: ${missingFields.map(field => field.label).join(', ')}`);
+    return { complete: !openCriteria.length && !missingFields.length, openCriteria, missingFields, messages };
+  }
+  root.MediumCore = { empty, validate, totals, grade, fileBaseName, hasContent, validateArchive, completeness };
 })(globalThis);
