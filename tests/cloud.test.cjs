@@ -63,3 +63,61 @@ test('Ohne gültige Access-Anmeldung sind weder Daten noch App erreichbar', asyn
   const tampered = (await signed()).split('.'); tampered[1] = encode({ email: 'lehrperson@example.com' });
   assert.equal(await authenticate(request(tampered.join('.')), env, fetchKeys), false);
 });
+
+test('Cloud ergänzt fehlende Rückmeldungen einmalig und bewahrt eigene Texte', async () => {
+  const { handleApi } = await load();
+  let calls = 0;
+  const env = { DB: database(), AI: { async run(model, input) {
+    calls++;
+    assert.match(input.messages[0].content, /Erfinde keine Beobachtungen/);
+    return { response: 'Erkläre an einer konkreten Szene, warum die Figur ein Vorbild für dich ist. Gib die Aufnahme als MP3 ab.' };
+  } } };
+  const state = globalThis.MediumCore.empty(globalThis.MEDIUM_RUBRIC);
+  state.name = 'Testperson'; state.notes[1] = 'Inwiefern ist die Figur ein Vorbild?'; state.notes[10] = 'mov statt mp3';
+  const saved = await (await handleApi(put(state, 0), env)).json();
+  assert.equal(saved.state.feedbackEngine, 'cloud');
+  assert.match(saved.state.feedback, /MP3/);
+  assert.deepEqual(saved.state.scores, state.scores);
+  assert.deepEqual(saved.state.notes, state.notes);
+  assert.equal(calls, 1);
+  const sync = () => handleApi(new Request(`${origin}/api/rueckmeldungen/ergaenzen`, { method: 'POST', headers: { Origin: origin } }), env);
+  assert.equal((await (await sync()).json()).updated, 0);
+  assert.equal(calls, 1);
+  saved.state.feedback = 'Eigene Rückmeldung'; saved.state.feedbackMode = 'manual';
+  const updated = await (await handleApi(put(saved.state, saved.revision), env)).json();
+  assert.equal(updated.state.feedback, 'Eigene Rückmeldung');
+  assert.equal(calls, 1);
+  assert.equal((await (await sync()).json()).updated, 0);
+});
+test('Bei KI-Ausfall bleibt eine belegte automatische Zusammenfassung erhalten', async () => {
+  const { automaticFeedback } = await load();
+  const state = MediumCore.empty(MEDIUM_RUBRIC); state.notes[10] = 'MP4 statt MP3';
+  await automaticFeedback(state, { AI: { async run() { throw new Error('Nicht erreichbar'); } } });
+  assert.match(state.feedback, /MP4 statt MP3/);
+  assert.equal(state.feedbackEngine, 'local');
+});
+
+test('Auch ältere leere Cloud-Einträge werden beim Laden automatisch ergänzt', async () => {
+  const { handleApi } = await load();
+  const env = { DB: database(), AI: { async run() { return { choices: [{ message: { content: 'Erläutere genauer, warum die Figur für dich ein Vorbild ist. Gib die Aufnahme als MP3 ab.' } }] }; } } };
+  const state = MediumCore.empty(MEDIUM_RUBRIC); state.notes[1] = 'Romanfigur als Vorbild konkreter erklären.';
+  await env.DB.prepare('INSERT INTO mein_medium_assessments (id, data, revision, updated_at) VALUES (?, ?, 1, ?)').bind('legacy', JSON.stringify(state), '2026-12-06').run();
+  const response = await handleApi(new Request(`${origin}/api/rueckmeldungen/ergaenzen`, { method: 'POST', headers: { Origin: origin } }), env);
+  assert.equal((await response.json()).updated, 1);
+  const rows = await (await handleApi(new Request(`${origin}/api/bewertungen`), env)).json();
+  assert.equal(rows[0].revision, 2);
+  assert.equal(rows[0].state.feedbackEngine, 'cloud');
+  assert.match(rows[0].state.feedback, /MP3/);
+  assert.deepEqual(rows[0].state.scores, state.scores);
+});
+
+test('Formatkorrekturen sind eindeutig; abgeschlossene Bewertungen sind nicht vorläufig', async () => {
+  const { automaticFeedback } = await load();
+  const state = MediumCore.empty(MEDIUM_RUBRIC);
+  state.scores = MEDIUM_RUBRIC.map(c => c.items.map(() => 1));
+  state.notes[10] = 'mov statt mp3';
+  await automaticFeedback(state, { AI: { async run() { return { response: 'Erkläre die persönliche Bedeutung konkreter. Nutze MOV statt MP3. Die Rückmeldung ist vorläufig, weil keine Stärken genannt wurden.' }; } } });
+  assert.match(state.feedback, /als MP3 statt als MOV/);
+  assert.doesNotMatch(state.feedback, /Nutze MOV|vorläufig/);
+  assert.equal(state.feedbackEngine, 'cloud');
+});

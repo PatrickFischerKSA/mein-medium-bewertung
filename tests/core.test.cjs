@@ -108,3 +108,29 @@ test('Vollständigkeit nennt fehlende Angaben und Rückmeldung; Beobachtungen bl
   assert.equal(core.completeness(state, rubric).complete, true);
   assert.ok(state.notes.every(n => n === ''));
 });
+
+test('Kurzrückmeldung entsteht automatisch und folgt geänderten Beobachtungen', () => {
+  const state = core.empty(rubric);
+  assert.equal(core.ensureAutomaticFeedback(state, rubric), false);
+  state.scores[0][0] = 1; state.notes[1] = 'Konkreter erklären, warum die Figur ein Vorbild ist.';
+  assert.equal(core.ensureAutomaticFeedback(state, rubric), true);
+  assert.match(state.feedback, /warum die Figur ein Vorbild ist/);
+  assert.match(state.feedback, /vorläufig/);
+  assert.equal(state.feedbackMode, 'auto');
+  assert.equal(core.ensureAutomaticFeedback(state, rubric), false);
+  state.notes[1] = 'Zeige die persönliche Bedeutung an einer konkreten Szene.';
+  assert.equal(core.ensureAutomaticFeedback(state, rubric), true);
+  assert.match(state.feedback, /konkreten Szene/);
+  state.feedback = 'Meine eigene Formulierung'; state.feedbackMode = 'manual';
+  state.notes[1] = 'Neue Beobachtung';
+  assert.equal(core.ensureAutomaticFeedback(state, rubric), false);
+  assert.equal(state.feedback, 'Meine eigene Formulierung');
+  assert.deepEqual(core.validate(JSON.parse(JSON.stringify(state)), rubric), state);
+});
+test('Ohne Notizen ist die Ableitung aus Teilpunkten erkennbar', () => {
+  const state = core.empty(rubric); state.scores[0][0] = 0;
+  core.ensureAutomaticFeedback(state, rubric);
+  assert.match(state.feedback, /keine schriftlichen Beobachtungen/);
+  assert.match(state.feedback, /Ein gewähltes Medium/);
+  assert.equal(core.validate(state, rubric).feedbackMode, 'auto');
+});

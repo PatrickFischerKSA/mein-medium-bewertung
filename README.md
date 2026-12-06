@@ -93,3 +93,13 @@ Die Ablage nennt die Anzahl unvollständiger Einträge und zeigt bei jeder Bewer
 Im geöffneten Formular zeigt ein farbiger Hinweis die fehlenden Angaben und die Anzahl offener Teilkriterien. Unter **«Offene Punkte anzeigen und direkt ergänzen»** führen Links zu den jeweiligen Eingabefeldern bzw. Teilkriterien; zugeklappte Kriterien werden dabei geöffnet. Offene Teilkriterien sind zusätzlich markiert. Der Hinweis aktualisiert sich während der Eingabe.
 
 Als vollständig gilt eine Bewertung, wenn alle **55 Teilkriterien** bewertet sind und **Name, Klasse, Datum, Werktitel, Medium und Kurzrückmeldung** vorhanden sind. **0 Punkte zählen als bewertet**, eine nicht gesetzte Auswahl bleibt offen. Beobachtungen sind optional. Entwürfe können weiterhin gespeichert und exportiert werden; die Warnung verhindert das nicht und ändert keine Punktzahl.
+
+## Automatische Kurzrückmeldung
+
+Fehlende Kurzrückmeldungen werden automatisch ergänzt, sobald Beobachtungen oder bewertete Teilkriterien vorhanden sind. Das gilt für alle Bewertungen beim Eingeben, Öffnen, Speichern und Sammel-Export. Ohne schriftliche Beobachtungen ist die Ableitung aus den Teilpunkten gekennzeichnet; bei offenen Kriterien bleibt die Rückmeldung vorläufig.
+
+In der Cloud formuliert Cloudflare Workers AI (`@cf/google/gemma-4-26b-a4b-it`) aus den vorhandenen Beobachtungen eine kurze Zusammenfassung. Die Namensfelder werden nicht an das Modell übergeben. Noten und Punkte werden nicht geändert. Bei nicht erreichbarer KI oder ausgeschöpftem Kontingent bleibt eine lokal erstellte, belegte Zusammenfassung verfügbar. Die bestehende Zugriffsbeschränkung gilt auch für die automatische Ergänzung.
+
+Automatische Texte werden bei neuen Beobachtungen oder geänderten Teilpunkten neu erstellt. Sobald die Lehrperson den Rückmeldungstext selbst bearbeitet, wird er als eigene Formulierung erhalten. Bereits vorhandene Rückmeldungen aus älteren Bewertungen gelten als eigene Texte und werden nicht ersetzt. Die Herkunft wird mit `feedbackMode`, `feedbackBasis` und `feedbackEngine` in Version-1-JSON-Dateien mitgesichert; alte Dateien bleiben lesbar.
+
+Beim Laden der Cloud-Ablage werden auch ältere Einträge mit leerem Rückmeldungsfeld ergänzt und mit Revisionsprüfung gespeichert. Bereits geöffnete lokale Entwürfe übernehmen eine neue Cloud-Rückmeldung nur, wenn Punkte, Beobachtungen und Aufnahmeangaben übereinstimmen und dabei keine eigene Rückmeldung überschrieben wird.

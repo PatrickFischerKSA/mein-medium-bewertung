@@ -31,7 +31,12 @@
     storageMessage = 'Interne Ablage nicht verfügbar. Bitte aktuelle Bewertung als JSON sichern; das Formular bleibt erhalten.';
   }
 
+  function updateAutomaticFeedback() {
+    if (core.ensureAutomaticFeedback(state, rubric)) $('feedback').value = state.feedback;
+    $('feedback-source').textContent = state.feedbackMode === 'auto' && state.feedback.trim() ? 'Automatisch aus den Beobachtungen bzw. dem Bewertungsraster erstellt. Du kannst den Text bearbeiten.' : 'Fehlende Rückmeldungen werden automatisch ergänzt. Eigene Formulierungen bleiben erhalten.';
+  }
   function save() {
+    updateAutomaticFeedback();
     renderCompleteness();
     document.title = state.name.trim() ? core.fileBaseName(state) : screenTitle;
     try {
@@ -54,19 +59,31 @@
     document.querySelectorAll('.metadata input, .metadata select, #criteria input, #criteria textarea, #criteria button, #feedback').forEach(input => { input.disabled = value; });
   }
   async function refreshCloud() {
+    const automatic = await cloudRequest('/api/rueckmeldungen/ergaenzen', { method: 'POST' });
+    if (automatic.diagnostics?.length) console.warn('Automatische Rückmeldung verwendet lokale Zusammenfassung:', automatic.diagnostics.join('; '));
     const entries = await cloudRequest('/api/bewertungen');
     core.validateArchive(entries, rubric);
     archive = entries;
     archiveAvailable = true;
+    const remote = archive.find(entry => entry.id === activeId);
+    if (remote && remote.revision !== activeRevision) {
+      const content = value => JSON.stringify(['name', 'className', 'work', 'medium', 'date', 'scores', 'notes'].map(field => value[field]));
+      if (content(state) === content(remote.state) && (!state.feedback.trim() || state.feedbackMode === 'auto' || state.feedback === remote.state.feedback)) {
+        replaceCurrent(core.validate(remote.state, rubric), remote.id, remote.revision);
+      }
+    }
     renderArchive();
     $('cloud-status').textContent = 'Cloud-Ablage geladen. Zugriff nur mit deiner Schuladresse.';
   }
   async function storeInArchive() {
     if (!core.hasContent(state)) return true;
+    updateAutomaticFeedback();
     if (cloud) {
       try {
         const id = activeId || crypto.randomUUID();
         const entry = await cloudRequest(`/api/bewertungen/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: core.validate(state, rubric), revision: activeRevision }) });
+        state = core.validate(entry.state, rubric);
+        $('feedback').value = state.feedback;
         activeId = id; activeRevision = entry.revision;
         archive = [entry, ...archive.filter(item => item.id !== id)];
         renderArchive(); save();
@@ -99,6 +116,7 @@
     }
   }
   function replaceCurrent(next, id, revision = 0) {
+    core.ensureAutomaticFeedback(next, rubric);
     try {
       localStorage.setItem(key, JSON.stringify({ ...next, archiveId: id, cloudRevision: revision }));
     } catch (_) {
@@ -109,6 +127,13 @@
     return true;
   }
   function renderArchive() {
+    if (!cloud && archiveAvailable) {
+      let changed = false;
+      archive.forEach(entry => { if (core.ensureAutomaticFeedback(entry.state, rubric)) changed = true; });
+      if (changed) {
+        try { localStorage.setItem(archiveKey, JSON.stringify(archive)); } catch { $('save-status').textContent = 'Lokale Ablage konnte nicht gespeichert werden. Bitte als JSON sichern.'; }
+      }
+    }
     const list = $('archive-list');
     list.replaceChildren();
     const incomplete = archive.filter(entry => !core.completeness(entry.state, rubric).complete);
@@ -157,6 +182,7 @@
     });
   }
   function render() {
+    core.ensureAutomaticFeedback(state, rubric);
     const container = $('criteria');
     container.replaceChildren();
     rubric.forEach((category, ci) => {
@@ -199,6 +225,7 @@
       $('breakdown').append(li);
     });
     $('toggle-details').textContent = 'Alle Erläuterungen schliessen';
+    updateAutomaticFeedback();
     update();
   }
   function renderCompleteness() {
@@ -296,6 +323,7 @@
     });
   }
   function report() {
+    updateAutomaticFeedback();
     const totals = core.totals(state);
     const lines = ['MEIN MEDIUM · PODCAST-BEURTEILUNG', `Name: ${state.name}`, `Klasse: ${state.className} | Datum: ${state.date}`, `Werk: ${state.work} | Medium: ${state.medium}`, '', `${totals.assessed === totals.count ? 'Gesamtergebnis' : 'Vorläufiger Zwischenstand'}: ${fmt(totals.points)} / 55 Punkte`, `${gradeLabel(totals)}: ${gradeText(totals)} (1 + 5 × Punkte / 55; auf eine Dezimalstelle gerundet)`, `${totals.assessed} / 55 Teilkriterien bewertet; ${totals.count - totals.assessed} offen.`, '', 'Je Teilkriterium: 0 = nicht erfüllt; 0,5 = teilweise erfüllt; 1 = erfüllt. Offen ist nicht 0.'];
     rubric.forEach((category, ci) => {
@@ -307,7 +335,7 @@
     return lines.join('\n');
   }
   ['name', 'className', 'work', 'medium', 'date', 'feedback'].forEach(id => {
-    $(id).addEventListener('input', () => { state[id] = $(id).value; save(); });
+    $(id).addEventListener('input', () => { state[id] = $(id).value; if (id === 'feedback') { state.feedbackMode = 'manual'; state.feedbackBasis = ''; state.feedbackEngine = ''; } save(); });
   });
   $('toggle-details').addEventListener('click', () => {
     const details = [...document.querySelectorAll('.criteria-detail')];
@@ -316,6 +344,7 @@
     $('toggle-details').textContent = open ? 'Alle Erläuterungen schliessen' : 'Alle Erläuterungen öffnen';
   });
   function preparePrint() {
+    updateAutomaticFeedback();
     document.title = core.fileBaseName(state);
     const root = $('print-report');
     root.replaceChildren();

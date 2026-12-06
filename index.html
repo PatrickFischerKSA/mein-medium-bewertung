@@ -9,9 +9,9 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=6">
   <script defer src="rubric.js?v=4"></script>
-  <script defer src="core.js?v=6"></script>
+  <script defer src="core.js?v=8"></script>
   <script defer src="cloud-config.js?v=3"></script>
-  <script defer src="app.js?v=6"></script>
+  <script defer src="app.js?v=8"></script>
 </head>
 <body>
   <a class="skip" href="#raster">Zum Bewertungsraster</a>
@@ -26,7 +26,7 @@
       <section id="raster" aria-labelledby="rubric-heading"><div class="section-head"><div><p class="eyebrow">Das Bewertungsraster</p><h2 id="rubric-heading">Was hörbar wird, zählt.</h2></div><button id="toggle-details" type="button" class="quiet">Alle Erläuterungen öffnen</button></div><div id="criteria"></div></section>
       <aside class="summary" aria-labelledby="summary-heading"><p class="eyebrow">Deine Beurteilung</p><h2 id="summary-heading">Zwischenstand</h2><div class="total"><output id="total">0</output><span>/ 55</span></div><div class="grade-box" aria-live="polite"><span id="grade-label">Note</span><output id="grade">—</output><small>1 + 5 × Punkte / 55 · auf eine Dezimalstelle gerundet</small></div><p id="progress-text">0 von 55 Teilkriterien bewertet</p><progress id="progress" max="55" value="0" aria-label="Bewertete Teilkriterien"></progress><p id="completion">Offene Kriterien sind noch keine 0 Punkte.</p><ol id="breakdown" aria-label="Punkte pro Bereich"></ol><div class="actions"><button id="print" type="button" class="primary">Drucken / als PDF</button><button id="export" type="button">Bewertung speichern</button><button id="import" type="button">Gesicherte Bewertung öffnen</button><button id="text-export" type="button">Rückmeldung als Text</button><input id="import-file" type="file" accept=".json,application/json" hidden></div><p class="privacy" id="privacy-help">Mit «Bewertung speichern» lädst du deine Bewertung als JSON-Datei herunter. Über «Gesicherte Bewertung öffnen» kannst du diese Datei später wieder öffnen und weiterbearbeiten. Änderungen bleiben automatisch in der aktuellen Bewertung gespeichert. Mit «Intern speichern» oder «Speichern &amp; nächste Bewertung» legst du sie in der internen Ablage ab. Die lokale Version überträgt keine Bewertungen. In der geschützten Cloud-Version speicherst du sie mit «In Cloud speichern» geräteübergreifend in deinem Cloudflare-Konto.</p><p id="save-status" role="status" aria-live="polite"></p></aside>
     </div>
-    <section class="feedback-section"><p class="eyebrow">Für das nächste Mal</p><h2>Rückmeldung</h2><label for="feedback">Was gelingt bereits? Was ist der wichtigste nächste Schritt?</label><textarea id="feedback" rows="5" maxlength="20000" placeholder="Stärken und einen konkreten Entwicklungsschritt festhalten …"></textarea></section>
+    <section class="feedback-section"><p class="eyebrow">Für das nächste Mal</p><h2>Rückmeldung</h2><label for="feedback">Was gelingt bereits? Was ist der wichtigste nächste Schritt?</label><p id="feedback-source" class="feedback-source">Wird automatisch aus Beobachtungen ergänzt; eigene Formulierungen bleiben erhalten.</p><textarea id="feedback" rows="5" maxlength="20000" placeholder="Stärken und einen konkreten Entwicklungsschritt festhalten …"></textarea></section>
     <footer><p>Mein Medium · 11 Bereiche · 55 Punkte</p><p>Konkretisierung nach dem <a href="https://mein-medium-projektjournal.patrick-fischer.workers.dev/#auftrag">Projektauftrag</a>. <a href="BEWERTUNG.md">Punkteverteilung nachlesen</a></p></footer>
   </main>
   <div id="print-report" class="print-report" aria-hidden="true"></div>

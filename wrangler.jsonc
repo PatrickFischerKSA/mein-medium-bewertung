@@ -21,5 +21,8 @@
       "database_name": "mein-medium-projektjournal-db",
       "database_id": "10008db4-565b-495c-8898-939fa95e7c64"
     }
-  ]
+  ],
+  "ai": {
+    "binding": "AI"
+  }
 }

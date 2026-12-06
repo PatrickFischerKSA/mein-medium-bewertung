@@ -3,7 +3,7 @@
   const fields = ['name', 'className', 'work', 'medium', 'date', 'feedback'];
   const allowed = [null, 0, 0.5, 1];
   function empty(rubric) {
-    return { version: 1, name: '', className: '', work: '', medium: '', date: new Date().toLocaleDateString('sv-SE'), feedback: '', scores: rubric.map(c => c.items.map(() => null)), notes: rubric.map(() => '') };
+    return { version: 1, name: '', className: '', work: '', medium: '', date: new Date().toLocaleDateString('sv-SE'), feedback: '', feedbackMode: 'manual', feedbackBasis: '', feedbackEngine: '', scores: rubric.map(c => c.items.map(() => null)), notes: rubric.map(() => '') };
   }
   function validate(input, rubric) {
     if (!input || input.version !== 1 || !Array.isArray(input.scores) || input.scores.length !== rubric.length || !Array.isArray(input.notes) || input.notes.length !== rubric.length) throw new Error('Die Datei ist keine passende Bewertung (Version 1).');
@@ -13,6 +13,16 @@
       result[f] = input[f];
     }
     if (!['', 'Buch', 'Lied', 'Game', 'Film', 'Andere'].includes(input.medium) || (input.date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(input.date))) throw new Error('Medium oder Datum ist ungültig.');
+    for (const [field, values] of [['feedbackMode', ['manual', 'auto']], ['feedbackEngine', ['', 'local', 'cloud']]]) {
+      if (input[field] !== undefined) {
+        if (!values.includes(input[field])) throw new Error('Ungültige Rückmeldungsherkunft.');
+        result[field] = input[field];
+      }
+    }
+    if (input.feedbackBasis !== undefined) {
+      if (typeof input.feedbackBasis !== 'string' || input.feedbackBasis.length > 500000) throw new Error('Ungültige Rückmeldungsgrundlage.');
+      result.feedbackBasis = input.feedbackBasis;
+    }
     result.scores = input.scores.map((row, i) => {
       if (!Array.isArray(row) || row.length !== rubric[i].items.length || row.some(x => !allowed.includes(x))) throw new Error('Ungültige Punkte. Erlaubt sind offen, 0, ½ und 1.');
       return [...row];
@@ -58,5 +68,41 @@
     if (missingFields.length) messages.push(`Fehlt: ${missingFields.map(field => field.label).join(', ')}`);
     return { complete: !openCriteria.length && !missingFields.length, openCriteria, missingFields, messages };
   }
-  root.MediumCore = { empty, validate, totals, grade, fileBaseName, hasContent, validateArchive, completeness };
+  function feedbackBasis(state) {
+    return JSON.stringify({ generatorVersion: 2, scores: state.scores, notes: state.notes });
+  }
+  function ensureAutomaticFeedback(state, rubric) {
+    if (state.feedback.trim() && state.feedbackMode !== 'auto') return false;
+    const basis = feedbackBasis(state);
+    if (state.feedback.trim() && state.feedbackBasis === basis) return false;
+    const observations = state.notes.map((note, ci) => ({ note: note.trim(), ci })).filter(item => item.note && !/^vgl\.?\s*(oben)?[.!]?$/i.test(item.note));
+    const result = totals(state);
+    if (!observations.length && !result.assessed) return false;
+    let feedback;
+    if (observations.length) {
+      // A local summary remains available even when Cloudflare AI is unavailable.
+      const selected = observations.slice(0, 3);
+      const technique = observations.find(item => item.ci === rubric.length - 1);
+      if (technique && !selected.includes(technique)) selected.push(technique);
+      feedback = 'Aus den Beobachtungen: ' + selected.map(item => {
+        const sentences = item.note.replace(/^vgl\.?\s*oben[.,:]?\s*/i, '').split(/(?<=[.!?])\s+/);
+        let excerpt = sentences[0];
+        if (excerpt.length > 220) excerpt = excerpt.slice(0, 217).replace(/\s+\S*$/, '') + '…';
+        return `${rubric[item.ci].title}: ${excerpt}${/[.!?…]$/.test(excerpt) ? '' : '.'}`;
+      }).join(' ');
+    } else {
+      const strengths = [], steps = [];
+      state.scores.forEach((row, ci) => {
+        if (row.every(value => value === 1)) strengths.push(rubric[ci].title);
+        row.forEach((value, ii) => { if (value !== null && value < 1) steps.push(rubric[ci].items[ii][0]); });
+      });
+      feedback = 'Aus den vergebenen Teilpunkten abgeleitet (keine schriftlichen Beobachtungen): ';
+      if (strengths.length) feedback += `Stärken liegen in den Bereichen ${strengths.slice(0, 3).join(', ')}. `;
+      feedback += steps.length ? `Nächste Schritte betreffen ${steps.slice(0, 3).join(', ')}.` : 'Die bisher bewerteten Teilkriterien sind erfüllt.';
+    }
+    if (result.assessed < result.count) feedback += ' Die Rückmeldung ist vorläufig; es sind noch Teilkriterien offen.';
+    state.feedback = feedback; state.feedbackMode = 'auto'; state.feedbackBasis = basis; state.feedbackEngine = 'local';
+    return true;
+  }
+  root.MediumCore = { empty, validate, totals, grade, fileBaseName, hasContent, validateArchive, completeness, feedbackBasis, ensureAutomaticFeedback };
 })(globalThis);
