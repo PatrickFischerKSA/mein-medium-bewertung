@@ -48,7 +48,7 @@
   }
   function setBusy(value) {
     busy = value;
-    ['archive-save', 'reset', 'cloud-refresh', 'cloud-copy', 'import'].forEach(id => { $(id).disabled = value; });
+    ['archive-save', 'reset', 'cloud-refresh', 'cloud-copy', 'import', 'bulk-pdf'].forEach(id => { $(id).disabled = value; });
     $('archive-list').querySelectorAll('button').forEach(button => { button.disabled = value; });
     document.querySelectorAll('.metadata input, .metadata select, #criteria input, #criteria textarea, #criteria button, #feedback').forEach(input => { input.disabled = value; });
   }
@@ -203,16 +203,36 @@
       category.items.forEach((_, ii) => { $(`print-${ci}-${ii}`).textContent = scores[ii] === null ? 'Offen' : `${fmt(scores[ii])} / 1 Punkt`; });
     });
   }
-  function download(content, extension, type) {
+  function downloadNamed(content, filename, type) {
     const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${core.fileBaseName(state)}.${extension}`;
+    link.download = filename;
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function download(content, extension, type) {
+    downloadNamed(content, `${core.fileBaseName(state)}.${extension}`, type);
+  }
+  let pdfLibraries;
+  function loadPdfLibraries() {
+    if (!pdfLibraries) {
+      const load = src => new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = () => { script.remove(); reject(new Error('PDF-Dateien konnten nicht geladen werden. Bitte erneut versuchen.')); };
+        document.head.append(script);
+      });
+      pdfLibraries = (async () => {
+        await Promise.all([load('vendor/jspdf.umd.min.js'), load('vendor/fflate.min.js'), load('vendor/pdf-fonts.js'), load('pdf-export.js?v=1')]);
+        if (!globalThis.jspdf?.jsPDF || !globalThis.fflate?.zipSync || !globalThis.MEDIUM_PDF_FONTS || !globalThis.MediumPdf) throw new Error('PDF-Export ist nicht verfügbar. Bitte die Seite neu laden.');
+      })().catch(error => { pdfLibraries = null; throw error; });
+    }
+    return pdfLibraries;
   }
   function confirmReplace(message) {
     const dialog = $('confirm-dialog');
@@ -319,6 +339,31 @@
   }));
   $('cloud-refresh').addEventListener('click', () => archiveAction(async () => {
     try { await refreshCloud(); } catch (error) { $('cloud-status').textContent = error.message; }
+  }));
+  $('bulk-pdf').addEventListener('click', () => archiveAction(async () => {
+    try {
+      $('bulk-status').textContent = 'PDF-Export wird vorbereitet …';
+      await loadPdfLibraries();
+      if (!await storeInArchive()) {
+        $('bulk-status').textContent = 'Export abgebrochen: Die geöffnete Bewertung konnte nicht gespeichert werden. Bitte den Speicherhinweis beachten.';
+        return;
+      }
+      if (cloud) await refreshCloud();
+      else {
+        archive = core.validateArchive(JSON.parse(localStorage.getItem(archiveKey) || '[]'), rubric);
+        renderArchive();
+      }
+      const result = await globalThis.MediumPdf.createZip(archive, {
+        rubric, core, jsPDF: globalThis.jspdf.jsPDF, fonts: globalThis.MEDIUM_PDF_FONTS,
+        zipSync: globalThis.fflate.zipSync,
+        onProgress: (done, total) => { $('bulk-status').textContent = `PDFs werden erstellt: ${done} von ${total} …`; }
+      });
+      const stamp = new Date().toLocaleDateString('sv-SE');
+      downloadNamed(result.bytes, `Mein-Medium_Alle-Bewertungen_${stamp}.zip`, 'application/zip');
+      $('bulk-status').textContent = `${result.count} einzelne PDFs als ZIP-Datei heruntergeladen. Jeweils der zuletzt gespeicherte Stand${cloud ? ' aus der Cloud' : ' aus der lokalen Ablage'}.`;
+    } catch (error) {
+      $('bulk-status').textContent = `PDF-Export fehlgeschlagen: ${error.message}`;
+    }
   }));
   $('cloud-copy').addEventListener('click', () => archiveAction(async () => {
     const previousId = activeId, previousRevision = activeRevision;

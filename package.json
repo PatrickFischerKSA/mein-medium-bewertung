@@ -2,10 +2,14 @@
   "name": "mein-medium-bewertung",
   "version": "1.0.0",
   "private": true,
-  "description": "Klickbares 55-Punkte-Raster f\u00fcr den pers\u00f6nlichen Podcast",
+  "description": "Klickbares 55-Punkte-Raster für den persönlichen Podcast",
   "scripts": {
     "test": "node --test tests/*.test.cjs",
     "start": "python3 -m http.server 4173 --bind 127.0.0.1",
     "prepare:cloudflare": "node scripts/prepare-cloudflare.cjs"
+  },
+  "devDependencies": {
+    "fflate": "0.8.3",
+    "jspdf": "4.2.1"
   }
 }

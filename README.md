@@ -77,3 +77,11 @@ Mit der offiziellen Cloudflare-CLI (`wrangler`) und einer Anmeldung im richtigen
 4. `wrangler deploy` veröffentlicht die Cloud-Version. Vorschau-URLs sind deaktiviert. Änderungen an den gemeinsamen Website-Dateien danach jeweils auch auf Cloudflare bereitstellen; der GitHub-Workflow veröffentlicht nur die lokale Version.
 
 `npm test` prüft zusätzlich echte SQL-Schreibkonflikte in einer SQLite-Testdatenbank, Importvalidierung, fremde Anfragequellen und die kryptografische Access-Tokenprüfung. Die Testdaten sind erfunden. Schülerdaten gehören weder ins Repository noch in die ZIP-Datei.
+
+## Alle Bewertungen als einzelne PDFs exportieren
+
+Oben in der Ablage **«Alle Bewertungen als einzelne PDFs (ZIP)»** wählen. Das Tool speichert zuerst die geöffnete Bewertung und lädt in der Cloud-Version anschliessend alle aktuellen Einträge erneut vom Server. Pro gespeichertem Eintrag wird genau dessen neuester Stand exportiert; frühere Revisionen werden nicht zusätzlich ausgegeben. Falls das Speichern wegen einer neueren Revision auf einem anderen Gerät scheitert, wird der Export abgebrochen und der Entwurf bleibt erhalten.
+
+Die ZIP-Datei enthält ein eigenständiges PDF pro Bewertung mit Name, Klasse, Datum, Werk, Medium, Punkten, Note, allen Teilkriterien, Beobachtungen und Kurzrückmeldung. Offene Kriterien und vorläufige Noten bleiben erkennbar. Dateinamen enthalten Schülername und Datum; bei gleichen Namen und Daten wird eine laufende Endung ergänzt, damit kein PDF überschrieben wird. Auch unvollständige gespeicherte Bewertungen werden exportiert und als Zwischenstand gekennzeichnet.
+
+Die PDFs werden direkt im Browser erstellt, ohne einzelne Druckdialoge. Die gebündelten Bibliotheken jsPDF (4.2.1), fflate (0.8.3) und die eingebetteten Bitstream-Vera-Schriften werden erst beim Export von derselben Website geladen. Es werden dabei keine Bewertungen an weitere Dienste gesendet. Bibliotheken und Lizenzen liegen in `vendor/`; ihre npm-Versionen sind für die Pflege in `package.json` und `package-lock.json` festgehalten. Der bisherige Einzel-PDF-Druck bleibt verfügbar.

@@ -33,3 +33,5 @@ dialog{max-width:min(32rem,calc(100% - 2rem));padding:2rem;border:1px solid var(
 .archive-section{margin:2rem 0;padding:1.5rem;border:1px solid var(--line);border-radius:8px;background:var(--white)}.archive-section h2{font-size:1.6rem}.archive-section>p,#archive-count{font-size:.875rem;color:var(--muted)}.archive-section details{margin-top:1rem}.archive-actions{display:flex;gap:.6rem;flex-wrap:wrap}#archive-list{list-style:none;padding:0;margin:1rem 0 0}#archive-list li{display:flex;gap:1rem;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:.8rem 0}#archive-list span{overflow-wrap:anywhere;font-size:.9rem}#archive-list button{flex-shrink:0}@media(max-width:780px){.archive-section .section-head{flex-direction:column;align-items:flex-start}}
 
 [hidden]{display:none!important}#cloud-link,#cloud-status{margin-top:1rem;font-size:.875rem}button:disabled{opacity:.55;cursor:wait}
+
+.bulk-export{margin-top:1.2rem;padding-top:1.2rem;border-top:1px solid var(--line)}.bulk-export p{font-size:.875rem;color:var(--muted);margin-top:.5rem}#bulk-status{color:var(--green);font-weight:600}
